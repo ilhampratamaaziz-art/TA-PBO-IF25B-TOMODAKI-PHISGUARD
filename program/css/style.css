@@ -59,3 +59,18 @@ Add-Content -Path "program/css/style.css" -Encoding UTF8 -Value @'
   --risk-modlow-text: #38BDF8;
   --risk-modlow-border: rgba(0, 184, 255, 0.34);
   --risk-modlow-stroke: #00B8FF;
+
+  --risk-medium-bg: rgba(245, 158, 11, 0.15);
+  --risk-medium-text: #FBBF24;
+  --risk-medium-border: rgba(245, 158, 11, 0.36);
+  --risk-medium-stroke: #F59E0B;
+
+  --risk-high-bg: rgba(249, 115, 22, 0.16);
+  --risk-high-text: #FB923C;
+  --risk-high-border: rgba(249, 115, 22, 0.38);
+  --risk-high-stroke: #F97316;
+
+  --risk-vhigh-bg: rgba(239, 68, 68, 0.16);
+  --risk-vhigh-text: #F87171;
+  --risk-vhigh-border: rgba(239, 68, 68, 0.4);
+  --risk-vhigh-stroke: #EF4444;
