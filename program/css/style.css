@@ -488,3 +488,24 @@ select {
   opacity: 0;
   animation: softPulse 2.4s var(--ease-out) infinite;
 }
+
+.hero h1 {
+  font-family: var(--font-display);
+  font-size: clamp(2.15rem, 4.1vw, 3.2rem);
+  font-weight: 800;
+  line-height: 1.13;
+  letter-spacing: -0.03em;
+  color: var(--color-text);
+  margin: 0 0 18px;
+}
+
+.hero-highlight {
+  color: var(--color-electric);
+}
+
+.hero-description {
+  font-size: 1.05rem;
+  color: var(--color-text-secondary);
+  max-width: 52ch;
+  margin: 0 0 28px;
+}
