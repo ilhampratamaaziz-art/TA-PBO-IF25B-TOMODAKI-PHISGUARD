@@ -43,3 +43,8 @@ Add-Content -Path "program/css/style.css" -Encoding UTF8 -Value @'
   --color-border: rgba(148, 163, 184, 0.15);
   --color-border-strong: rgba(148, 163, 184, 0.28);
   --color-border-accent: rgba(0, 184, 255, 0.36);
+
+  /* Semantic Status Colors */
+  --color-danger: #EF4444;
+  --color-warning: #F59E0B;
+  --color-success: #22C55E;
