@@ -1740,20 +1740,50 @@ class PhishGuardApp {
       });
     }
 
-    const demoTabs = this.#queryDashboardTabs();
-    for (const tab of demoTabs) {
-      if (tab && typeof tab.addEventListener === 'function') {
-        tab.addEventListener('click', () => {
-          const preset =
-            typeof tab.getAttribute === 'function'
-              ? tab.getAttribute('data-demo-preset')
-              : tab.dataset?.demoPreset;
-          if (preset) {
-            this.runDashboardDemo(preset);
-          }
-        });
-      }
+    const detailModal = this.#getElement('detail-modal');
+    if (detailModal && typeof detailModal.addEventListener === 'function') {
+      detailModal.addEventListener('close', () => {
+        this.#activeDetailId = null;
+        if (detailModal.classList) {
+          detailModal.classList.remove('is-open');
+        }
+      });
     }
+
+    const demoTabs = this.#queryDashboardTabs();
+    demoTabs.forEach((tab, index) => {
+      if (!tab || typeof tab.addEventListener !== 'function') return;
+      tab.addEventListener('click', () => {
+        const preset =
+          typeof tab.getAttribute === 'function'
+            ? tab.getAttribute('data-demo-preset')
+            : tab.dataset?.demoPreset;
+        if (preset) {
+          this.runDashboardDemo(preset);
+        }
+      });
+
+      tab.addEventListener('keydown', (event) => {
+        if (!event || (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft')) return;
+        if (typeof event.preventDefault === 'function') {
+          event.preventDefault();
+        }
+        const offset = event.key === 'ArrowRight' ? 1 : -1;
+        const nextIdx = (index + offset + demoTabs.length) % demoTabs.length;
+        const nextTab = demoTabs[nextIdx];
+        if (!nextTab) return;
+        const nextPreset =
+          typeof nextTab.getAttribute === 'function'
+            ? nextTab.getAttribute('data-demo-preset')
+            : nextTab.dataset?.demoPreset;
+        if (nextPreset) {
+          this.runDashboardDemo(nextPreset);
+        }
+        if (typeof nextTab.focus === 'function') {
+          nextTab.focus();
+        }
+      });
+    });
   }
 
   /**
