@@ -589,16 +589,1034 @@ class OTPDetector extends BaseDetector {
   }
 }
 
+/**
+ * 4. URLDetector (Turunan BaseDetector)
+ * Mengekstrak dan menganalisis karakteristik URL secara lokal (tanpa request jaringan)
+ * untuk mendeteksi indikasi IP address, brand lookalike, homograph/Unicode/punycode,
+ * pola URL mencurigakan, subdomain berlebih, URL shortener, dan HTTP tanpa HTTPS.
+ */
+class URLDetector extends BaseDetector {
+  static DEFAULT_MAX_SUBDOMAINS = 3;
+
+  static DEFAULT_SHORTENER_DOMAINS = Object.freeze([
+    'bit.ly',
+    'tinyurl.com',
+    't.co',
+    'cutt.ly',
+    'shorturl.at',
+    's.id',
+    'rb.gy',
+    'is.gd',
+    'tiny.cc',
+    'ow.ly',
+    'rebrand.ly',
+    'linktr.ee',
+    'surl.li',
+    'short.gy',
+    'gg.gg',
+    'v.gd',
+    'goo.gl'
+  ]);
+
+  static DEFAULT_SUSPICIOUS_TLDS = Object.freeze([
+    'xyz',
+    'top',
+    'click',
+    'tk',
+    'ml',
+    'ga',
+    'cf',
+    'gq',
+    'buzz',
+    'work',
+    'icu',
+    'vip',
+    'loan',
+    'win',
+    'monster',
+    'cfd',
+    'sbs'
+  ]);
+
+  static DEFAULT_BRAND_RULES = Object.freeze([
+    { brand: 'Google', tokens: ['google', 'gmail'], official: ['google.com', 'google.co.id', 'gmail.com'] },
+    { brand: 'PayPal', tokens: ['paypal'], official: ['paypal.com'] },
+    { brand: 'Facebook', tokens: ['facebook'], official: ['facebook.com', 'fb.com'] },
+    { brand: 'Microsoft', tokens: ['microsoft', 'office365', 'outlook'], official: ['microsoft.com', 'live.com', 'outlook.com', 'office.com'] },
+    { brand: 'BCA', tokens: ['bca', 'klikbca', 'mybca'], official: ['bca.co.id', 'klikbca.com'] },
+    { brand: 'BRI', tokens: ['bri', 'brimo'], official: ['bri.co.id'] },
+    { brand: 'BNI', tokens: ['bni', 'wondr'], official: ['bni.co.id'] },
+    { brand: 'Bank Mandiri', tokens: ['mandiri', 'livin'], official: ['bankmandiri.co.id'] },
+    { brand: 'BSI', tokens: ['bankbsi', 'bsimobile'], official: ['bankbsi.co.id'] },
+    { brand: 'DANA', tokens: ['dana'], official: ['dana.id'] },
+    { brand: 'OVO', tokens: ['ovo'], official: ['ovo.id'] },
+    { brand: 'GoPay / Gojek', tokens: ['gopay', 'gojek'], official: ['gopay.co.id', 'gojek.com'] },
+    { brand: 'Shopee', tokens: ['shopee', 'shopeepay'], official: ['shopee.co.id', 'shopee.com'] },
+    { brand: 'Tokopedia', tokens: ['tokopedia'], official: ['tokopedia.com'] },
+    { brand: 'WhatsApp', tokens: ['whatsapp'], official: ['whatsapp.com', 'wa.me'] },
+    { brand: 'DJP / Pajak', tokens: ['pajak', 'djp'], official: ['pajak.go.id'] },
+    { brand: 'BPJS', tokens: ['bpjs'], official: ['bpjs-kesehatan.go.id', 'bpjsketenagakerjaan.go.id'] },
+    { brand: 'JNE', tokens: ['jne'], official: ['jne.co.id'] },
+    { brand: 'Telkomsel', tokens: ['telkomsel', 'mytelkomsel'], official: ['telkomsel.com'] }
+  ]);
+
+  static #MULTI_PART_PUBLIC_SUFFIXES = new Set([
+    'co.id',
+    'go.id',
+    'ac.id',
+    'or.id',
+    'my.id',
+    'web.id',
+    'sch.id',
+    'co.uk',
+    'org.uk',
+    'ac.uk',
+    'com.au',
+    'net.au',
+    'co.jp',
+    'com.sg',
+    'co.kr',
+    'com.my',
+    'com.br'
+  ]);
+
+  static #PHISHING_PATH_KEYWORDS = [
+    'login',
+    'signin',
+    'verify',
+    'verifikasi',
+    'aktivasi',
+    'blokir',
+    'unblock',
+    'klaim',
+    'hadiah',
+    'undian',
+    'update-akun',
+    'konfirmasi',
+    'otp',
+    'tarif',
+    'pencairan',
+    'reset-pin',
+    'security-check'
+  ];
+
+  static #REDIRECT_PARAM_KEYS = new Set([
+    'redirect',
+    'redirect_uri',
+    'redirect_url',
+    'next',
+    'url',
+    'target',
+    'dest',
+    'destination',
+    'goto',
+    'continue',
+    'return',
+    'return_to',
+    'redir',
+    'u'
+  ]);
+
+  static #URL_EDUCATIONAL_CONTEXT_PATTERNS = [
+    /\bcontoh\s+(url|tautan|link)\b/i,
+    /\b(materi|bahan|simulasi|tujuan)\s+(pembelajaran|edukasi|kelas|pelatihan)\b/i,
+    /\bdigunakan\s+dalam\s+pembelajaran\b/i,
+    /\bpelajari\s+cara\s+kerja\b/i,
+    /\bperhatikan\s+perbedaan\s+domain\s+resmi\b/i
+  ];
+
+  static #URL_DIRECT_SOLICITATION_PATTERN =
+    /\b(kirim(kan)?|masukkan|isi(kan)?|verifikasi\s+akun|konfirmasi\s+akun|klaim\s+hadiah|transfer|login\s+(di|sekarang)|klik\s+(link|tautan)\s+(ini|berikut|di\s+bawah)|hubungi\s+wa|segera\s+buka)\b/i;
+
+  static #IPV4_PATTERN = /^(?:\d{1,3}\.){3}\d{1,3}$/;
+  static #CYRILLIC_PATTERN = /[\u0400-\u04FF]/;
+  static #GREEK_PATTERN = /[\u0370-\u03FF]/;
+  static #LATIN_LETTER_PATTERN = /[a-z]/i;
+  static #NON_ASCII_PATTERN = /[^\x00-\x7F]/;
+  static #PERCENT_ENCODING_PATTERN = /%[0-9a-f]{2}/gi;
+  static #COMMON_BARE_TLDS = new Set([
+    'com',
+    'net',
+    'org',
+    'id',
+    'co',
+    'io',
+    'me',
+    'ly',
+    'at',
+    'gd',
+    'gy',
+    'ee',
+    'li',
+    'gl',
+    'xyz',
+    'top',
+    'click',
+    'tk',
+    'ml',
+    'ga',
+    'cf',
+    'gq',
+    'buzz',
+    'work',
+    'icu',
+    'vip',
+    'loan',
+    'win',
+    'monster',
+    'cfd',
+    'sbs',
+    'site',
+    'online',
+    'info',
+    'biz',
+    'example',
+    'app',
+    'dev',
+    'tech',
+    'edu',
+    'gov'
+  ]);
+
+  static #INDICATOR_META = {
+    url_brand_lookalike: {
+      name: 'Kemiripan Domain dengan Layanan Populer',
+      weight: 34,
+      description:
+        'Hostname domain menyerupai nama brand atau layanan resmi namun tidak cocok dengan domain resminya.',
+      recommendation:
+        'Jangan mengakses layanan lewat tautan tersebut. Buka situs resmi dengan mengetik alamatnya secara manual atau lewat aplikasi resmi.'
+    },
+    url_ip_address: {
+      name: 'Tautan Menggunakan Alamat IP Langsung',
+      weight: 28,
+      description:
+        'Hostname tautan berupa alamat IP numerik langsung alih-alih nama domain resmi yang terverifikasi.',
+      recommendation:
+        'Hindari memasukkan kredensial login atau data pribadi pada situs yang menggunakan alamat IP langsung.'
+    },
+    url_homograph: {
+      name: 'Indikasi Karakter Homograph atau Punycode pada Domain',
+      weight: 28,
+      description:
+        'Hostname mengandung karakter Unicode non-ASCII (seperti huruf Cyrillic/campuran) atau prefix punycode (xn--) yang dapat menyamarkan nama domain.',
+      recommendation:
+        'Periksa ejaan domain karakter demi karakter; serangan homograph meniru huruf Latin menggunakan aksara serupa.'
+    },
+    url_suspicious_pattern: {
+      name: 'URL dengan Pola atau Struktur Mencurigakan',
+      weight: 20,
+      description:
+        'Tautan memiliki pola berisiko seperti penyamaran "@", parameter redirect terbuka, encoding berlebihan, format malformed, atau path sensitif pada domain mencurigakan.',
+      recommendation:
+        'Periksa ulang alamat tujuan dan hindari mengisi formulir atau mengunduh berkas dari tautan tersebut.'
+    },
+    url_excessive_subdomains: {
+      name: 'Subdomain Berlebihan pada URL',
+      weight: 16,
+      description:
+        'Tautan menggunakan banyak tingkatan subdomain yang dapat menyamarkan domain utama di bagian belakang.',
+      recommendation:
+        'Periksa dua atau tiga segmen domain utama tepat sebelum akhiran ekstensi sebelum mempercayai tautan.'
+    },
+    url_shortener: {
+      name: 'Penggunaan URL Shortener (Perlu Diperiksa)',
+      weight: 15,
+      description:
+        'Pesan memakai layanan pemendek tautan sehingga alamat situs tujuan sebenarnya belum terlihat secara langsung.',
+      recommendation:
+        'URL shortener tidak otomatis berbahaya, namun pastikan pengirim dapat dipercaya sebelum membuka tautan.'
+    },
+    url_http_only: {
+      name: 'Tautan HTTP Tanpa Enkripsi HTTPS',
+      weight: 12,
+      description:
+        'Tautan menggunakan protokol http:// tanpa enkripsi HTTPS.',
+      recommendation:
+        'HTTP saja belum membuktikan penipuan, tetapi jangan pernah memasukkan password, OTP, atau data pembayaran pada halaman tanpa HTTPS.'
+    }
+  };
+
+  #shortenerDomains;
+  #suspiciousTlds;
+  #brandRules;
+  #maxSubdomains;
+
+  /**
+   * @param {Object} [options={}]
+   * @param {Iterable<string>} [options.shortenerDomains]
+   * @param {Iterable<string>} [options.suspiciousTlds]
+   * @param {Array<Object>} [options.brandRules]
+   * @param {number} [options.maxSubdomains=3]
+   */
+  constructor(options = {}) {
+    super(
+      'URLDetector',
+      'Tautan & Domain',
+      'Mengekstrak dan menganalisis URL secara lokal untuk mendeteksi IP address, brand lookalike, homograph/punycode, pola mencurigakan, subdomain berlebih, shortener, dan HTTP.',
+      options
+    );
+
+    const shorteners =
+      options && options.shortenerDomains
+        ? Array.from(options.shortenerDomains, (d) => String(d).trim().toLowerCase()).filter(Boolean)
+        : URLDetector.DEFAULT_SHORTENER_DOMAINS;
+    this.#shortenerDomains = new Set(shorteners);
+
+    const tlds =
+      options && options.suspiciousTlds
+        ? Array.from(options.suspiciousTlds, (t) => String(t).trim().toLowerCase().replace(/^\./, '')).filter(Boolean)
+        : URLDetector.DEFAULT_SUSPICIOUS_TLDS;
+    this.#suspiciousTlds = new Set(tlds);
+
+    if (options && options.brandRules !== undefined) {
+      if (!Array.isArray(options.brandRules)) {
+        throw new TypeError('brandRules harus berupa array konfigurasi brand.');
+      }
+      this.#brandRules = options.brandRules.map((rule) => ({
+        brand: String(rule.brand || '').trim(),
+        tokens: Array.isArray(rule.tokens) ? rule.tokens.map((t) => String(t).toLowerCase()) : [],
+        official: Array.isArray(rule.official) ? rule.official.map((d) => String(d).toLowerCase()) : []
+      }));
+    } else {
+      this.#brandRules = URLDetector.DEFAULT_BRAND_RULES.map((rule) => ({
+        brand: rule.brand,
+        tokens: [...rule.tokens],
+        official: [...rule.official]
+      }));
+    }
+
+    const maxSub =
+      options && options.maxSubdomains !== undefined
+        ? options.maxSubdomains
+        : URLDetector.DEFAULT_MAX_SUBDOMAINS;
+    if (!Number.isInteger(maxSub) || maxSub < 1) {
+      throw new RangeError('maxSubdomains harus berupa bilangan bulat positif (>= 1).');
+    }
+    this.#maxSubdomains = maxSub;
+  }
+
+  getShortenerDomains() {
+    return Array.from(this.#shortenerDomains);
+  }
+
+  getBrandRules() {
+    return this.#brandRules.map((rule) => ({
+      brand: rule.brand,
+      tokens: [...rule.tokens],
+      official: [...rule.official]
+    }));
+  }
+
+  getMaxSubdomains() {
+    return this.#maxSubdomains;
+  }
+
+  /**
+   * Mengekstrak kandidat URL unik dari teks pesan tanpa melakukan akses jaringan.
+   * Mendukung URL berprotokol, www., IPv4, domain dengan/tanpa port, dan Unicode host.
+   * @param {string} text
+   * @returns {Array<string>}
+   */
+  extractRawUrls(text) {
+    if (typeof text !== 'string' || !text.trim()) {
+      return [];
+    }
+
+    const cleanedText = text.replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF\u00AD]/g, '');
+    const tokens = cleanedText.split(/\s+/);
+    const seen = new Set();
+    const urls = [];
+
+    for (let token of tokens) {
+      token = token.replace(/^[("'\[<{]+/, '').replace(/[.,;:!?)'"\]}>]+$/, '');
+      if (!token) continue;
+
+      if (!this.#looksLikeUrlToken(token)) {
+        continue;
+      }
+
+      const dedupeKey = token.toLowerCase();
+      if (!seen.has(dedupeKey)) {
+        seen.add(dedupeKey);
+        urls.push(token);
+      }
+    }
+
+    return urls;
+  }
+
+  /**
+   * Memeriksa apakah token teks merepresentasikan kandidat URL yang aman diekstrak
+   * (mengabaikan alamat email biasa maupun angka desimal biasa).
+   * @param {string} token
+   * @returns {boolean}
+   */
+  #looksLikeUrlToken(token) {
+    if (/^[a-z][a-z0-9+.-]{1,15}:\/\//i.test(token)) {
+      // Abaikan protokol kosong seperti "http://" tanpa host apa pun
+      return token.replace(/^[a-z][a-z0-9+.-]{1,15}:\/\//i, '').length > 0;
+    }
+
+    if (/^www\.[^\s/]+/i.test(token)) {
+      return true;
+    }
+
+    // Abaikan alamat email biasa (tanpa skema dan tanpa path "/")
+    if (token.includes('@') && !token.includes('/')) {
+      return false;
+    }
+
+    const hostCandidate = token.split(/[/?#]/)[0].split(':')[0].toLowerCase();
+    if (!hostCandidate || hostCandidate.length > 253) {
+      return false;
+    }
+
+    if (this.#isValidIPv4(hostCandidate)) {
+      return true;
+    }
+
+    const parts = hostCandidate.split('.');
+    if (parts.length < 2) {
+      return false;
+    }
+
+    const tld = parts[parts.length - 1];
+    if (!tld || /^\d+$/.test(tld)) {
+      return false;
+    }
+
+    // Domain tanpa protokol harus memiliki akhiran TLD umum/valid atau path eksplisit
+    return (
+      URLDetector.#COMMON_BARE_TLDS.has(tld) ||
+      this.#suspiciousTlds.has(tld) ||
+      token.includes('/')
+    );
+  }
+
+  /**
+   * Menentukan apakah satu kalimat murni bersifat edukasi/pembelajaran terkait URL
+   * tanpa mengandung ajakan klik/verifikasi berbahaya.
+   * @param {string} sentence
+   * @returns {boolean}
+   */
+  #isEducationalUrlSentence(sentence) {
+    if (this.hasEducationalOrWarningContext(sentence)) {
+      return true;
+    }
+    const lower = String(sentence || '').toLowerCase();
+    const hasUrlEduCue = URLDetector.#URL_EDUCATIONAL_CONTEXT_PATTERNS.some((re) => re.test(lower));
+    if (!hasUrlEduCue) return false;
+    return !URLDetector.#URL_DIRECT_SOLICITATION_PATTERN.test(lower);
+  }
+
+  /**
+   * Mengekstrak URL unik beserta konteks apakah URL hanya muncul di kalimat edukasi.
+   * @param {string} normalizedMessage
+   * @returns {Array<{ raw: string, isEducationalOnly: boolean }>}
+   */
+  #extractUrlsWithContext(normalizedMessage) {
+    const sentences = this.splitSentences(normalizedMessage);
+    const urlMap = new Map();
+
+    for (const sentence of sentences) {
+      const eduSentence = this.#isEducationalUrlSentence(sentence);
+      const rawUrls = this.extractRawUrls(sentence);
+
+      for (const raw of rawUrls) {
+        const key = raw.toLowerCase();
+        if (!urlMap.has(key)) {
+          urlMap.set(key, { raw, isEducationalOnly: eduSentence });
+        } else if (!eduSentence) {
+          // Jika URL yang sama muncul di kalimat non-edukasi, wajib dianalisis penuh
+          urlMap.get(key).isEducationalOnly = false;
+        }
+      }
+    }
+
+    return Array.from(urlMap.values());
+  }
+
+  /**
+   * Menginspeksi satu URL secara lokal tanpa melakukan permintaan jaringan.
+   * @param {string} rawUrl
+   * @param {Object} [context={}]
+   * @param {boolean} [context.isEducational=false]
+   * @returns {Object}
+   */
+  inspectSingleUrl(rawUrl, context = {}) {
+    if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
+      return {
+        raw: '',
+        hostname: '',
+        protocol: 'unknown',
+        flags: [],
+        note: 'URL kosong atau tidak valid.'
+      };
+    }
+
+    const trimmed = rawUrl.trim();
+    const isEducational = Boolean(context.isEducational);
+    const explicitSchemeMatch = trimmed.match(/^([a-z][a-z0-9+.-]*):\/\//i);
+    const hasExplicitProtocol = Boolean(explicitSchemeMatch);
+    const explicitScheme = explicitSchemeMatch ? explicitSchemeMatch[1].toLowerCase() : '';
+    const parseTarget = hasExplicitProtocol ? trimmed : `https://${trimmed}`;
+
+    // Pisahkan authority mentah sebelum path/query/fragment untuk mendeteksi Unicode homograph & '@'
+    const withoutScheme = hasExplicitProtocol
+      ? trimmed.slice(explicitSchemeMatch[0].length)
+      : trimmed;
+    const rawAuthority = withoutScheme.split(/[/?#]/)[0] || '';
+    const rawHostWithPort = rawAuthority.includes('@')
+      ? rawAuthority.slice(rawAuthority.lastIndexOf('@') + 1)
+      : rawAuthority;
+    const rawHostname = rawHostWithPort.startsWith('[')
+      ? rawHostWithPort
+      : rawHostWithPort.split(':')[0];
+
+    let parsed = null;
+    let parseFailed = false;
+    try {
+      parsed = new URL(parseTarget);
+      if (!parsed.hostname) {
+        parseFailed = true;
+      }
+    } catch {
+      parseFailed = true;
+    }
+
+    const hostname = parsed ? parsed.hostname.toLowerCase() : rawHostname.toLowerCase();
+    const flags = [];
+
+    // Jika kalimat murni edukasi/pembelajaran tanpa ajakan berbahaya, kurangi false positive
+    if (isEducational) {
+      return {
+        raw: trimmed,
+        hostname,
+        protocol: hasExplicitProtocol ? explicitScheme : 'tidak dicantumkan',
+        flags: [],
+        note: 'Tautan berada dalam konteks edukasi/pembelajaran tanpa ajakan berisiko.'
+      };
+    }
+
+    // Jika URL malformed, tetap periksa homograph/IP mentah dan tandai pola tidak standar
+    if (parseFailed) {
+      const homographFlag = this.#checkHomograph(rawHostname, hostname);
+      if (homographFlag) flags.push(homographFlag);
+
+      if (this.#isValidIPv4(rawHostname)) {
+        flags.push(this.#buildIpFlag(rawHostname));
+      }
+
+      flags.push({
+        id: 'url_suspicious_pattern',
+        label: 'Format URL tidak standar (malformed)',
+        severity: 'Medium',
+        detail:
+          'Struktur URL tidak valid menurut standar parser URL sehingga berpotensi menyembunyikan tujuan sebenarnya.'
+      });
+
+      return {
+        raw: trimmed,
+        hostname,
+        protocol: hasExplicitProtocol ? explicitScheme : 'unknown',
+        flags,
+        note: 'Struktur tautan tidak standar; hindari membuka link ini sebelum diverifikasi.'
+      };
+    }
+
+    const isHttpScheme = parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    const isLoopback = this.#isLoopbackHostname(hostname);
+    const isIPv4 = this.#isValidIPv4(hostname);
+    const isIPv6 = hostname.startsWith('[') && hostname.endsWith(']');
+    const isOfficial = !isIPv4 && !isIPv6 && this.#isOfficialKnownDomain(hostname);
+
+    // 1. IP Address Detection
+    if ((isIPv4 || isIPv6) && !isLoopback) {
+      flags.push(this.#buildIpFlag(hostname));
+    }
+
+    // 2. Homograph / Unicode / Punycode pada hostname (bukan path)
+    const homographFlag = this.#checkHomograph(rawHostname, hostname);
+    if (homographFlag) {
+      flags.push(homographFlag);
+    }
+
+    // 3. Brand Lookalike Detection
+    let hasLookalike = false;
+    if (!isIPv4 && !isIPv6 && !isLoopback) {
+      const lookalike = this.#detectBrandLookalike(hostname);
+      if (lookalike) {
+        hasLookalike = true;
+        flags.push({
+          id: 'url_brand_lookalike',
+          label: `Mirip layanan ${lookalike.brand}`,
+          severity: 'Critical',
+          detail: `Hostname "${hostname}" menyerupai layanan "${lookalike.brand}" namun bukan domain resmi (${lookalike.official.join(', ')}). Perlu verifikasi melalui kanal resmi.`
+        });
+      }
+    }
+
+    // 4. Excessive Subdomain Detection (tidak menghitung public suffix / TLD)
+    let hasExcessiveSubdomains = false;
+    if (!isIPv4 && !isIPv6 && !isLoopback) {
+      const subdomainCheck = this.#checkExcessiveSubdomains(hostname);
+      if (subdomainCheck) {
+        hasExcessiveSubdomains = true;
+        flags.push(subdomainCheck);
+      }
+    }
+
+    // 5. URL Shortener Detection
+    const shortenerFlag = this.#checkShortener(hostname);
+    if (shortenerFlag) {
+      flags.push(shortenerFlag);
+    }
+
+    // 6. HTTP Without HTTPS Detection (kecuali localhost, loopback, dan non-HTTP/HTTPS)
+    if (hasExplicitProtocol && explicitScheme === 'http' && isHttpScheme && !isLoopback) {
+      flags.push({
+        id: 'url_http_only',
+        label: 'HTTP tanpa HTTPS',
+        severity: 'Low',
+        detail:
+          'Tautan menggunakan protokol http:// tanpa enkripsi HTTPS. Ini bukan bukti pasti penipuan, namun tidak aman untuk login atau transaksi sensitif.'
+      });
+    }
+
+    // 7. Suspicious URL Pattern Detection
+    const suspiciousFlag = this.#checkSuspiciousPatterns({
+      rawUrl: trimmed,
+      rawAuthority,
+      parsed,
+      hostname,
+      isOfficial,
+      hasDomainAnomaly:
+        isIPv4 || isIPv6 || Boolean(homographFlag) || hasLookalike || hasExcessiveSubdomains
+    });
+    if (suspiciousFlag) {
+      flags.push(suspiciousFlag);
+    }
+
+    const note =
+      flags.length === 0
+        ? 'Tidak ditemukan anomali struktur pada URL ini menurut aturan lokal. Tetap pastikan domain milik pengirim resmi.'
+        : `Ditemukan ${flags.length} karakteristik URL yang perlu diperiksa secara cermat sebelum membuka tautan.`;
+
+    return {
+      raw: trimmed,
+      hostname,
+      protocol: hasExplicitProtocol ? explicitScheme : 'tidak dicantumkan',
+      flags,
+      note
+    };
+  }
+
+  /**
+   * Mengekstrak dan menginspeksi seluruh URL pada pesan.
+   * @param {string} message
+   * @returns {Array<Object>}
+   */
+  extractAndInspectUrls(message) {
+    const check = this.validateInput(message);
+    if (!check.valid) return [];
+
+    const extracted = this.#extractUrlsWithContext(check.normalized);
+    return extracted.map((entry) =>
+      this.inspectSingleUrl(entry.raw, { isEducational: entry.isEducationalOnly })
+    );
+  }
+
+  /**
+   * Menghasilkan indikator terdeduplikasi beserta daftar hasil inspeksi tiap URL.
+   * @param {string} message
+   * @returns {{ indicators: Array<Object>, urls: Array<Object> }}
+   */
+  analyzeMessage(message) {
+    const inspectedUrls = this.extractAndInspectUrls(message);
+    if (inspectedUrls.length === 0) {
+      return { indicators: [], urls: [] };
+    }
+
+    const severityRank = { Low: 1, Medium: 2, High: 3, Critical: 4 };
+    const groupedFlags = new Map();
+
+    for (const urlInfo of inspectedUrls) {
+      for (const flag of urlInfo.flags) {
+        if (!groupedFlags.has(flag.id)) {
+          groupedFlags.set(flag.id, {
+            flag,
+            reasons: [flag.detail],
+            urls: [urlInfo.raw]
+          });
+        } else {
+          const group = groupedFlags.get(flag.id);
+          if ((severityRank[flag.severity] || 0) > (severityRank[group.flag.severity] || 0)) {
+            group.flag = flag;
+          }
+          if (!group.reasons.includes(flag.detail)) {
+            group.reasons.push(flag.detail);
+          }
+          group.urls.push(urlInfo.raw);
+        }
+      }
+    }
+
+    const indicators = [];
+    for (const [flagId, entry] of groupedFlags.entries()) {
+      const meta = URLDetector.#INDICATOR_META[flagId];
+      if (!meta) continue;
+      indicators.push(
+        this.createIndicator({
+          id: flagId,
+          name: meta.name,
+          severity: entry.flag.severity,
+          weight: meta.weight,
+          description: meta.description,
+          reason: entry.reasons[0],
+          evidence: entry.urls.join(', '),
+          recommendation: meta.recommendation
+        })
+      );
+    }
+
+    indicators.sort((a, b) => b.weight - a.weight || a.id.localeCompare(b.id));
+    return { indicators, urls: inspectedUrls };
+  }
+
+  /**
+   * Implementasi polimorfik detect() yang mengembalikan daftar indikator URL standar.
+   * @param {string} message
+   * @returns {Array<Object>}
+   */
+  detect(message) {
+    return this.analyzeMessage(message).indicators;
+  }
+
+  #buildIpFlag(hostname) {
+    return {
+      id: 'url_ip_address',
+      label: 'Domain berupa IP Address',
+      severity: 'High',
+      detail: `Tautan mengarah langsung ke alamat IP (${hostname}) alih-alih nama domain resmi yang umum digunakan layanan terpercaya.`
+    };
+  }
+
+  #isValidIPv4(host) {
+    if (!URLDetector.#IPV4_PATTERN.test(host)) return false;
+    return host.split('.').every((octet) => {
+      const num = Number(octet);
+      return num >= 0 && num <= 255;
+    });
+  }
+
+  #isLoopbackHostname(hostname) {
+    if (!hostname) return false;
+    if (hostname === 'localhost' || hostname.endsWith('.localhost')) return true;
+    if (hostname === '[::1]' || hostname === '::1' || hostname === '0.0.0.0') return true;
+    if (this.#isValidIPv4(hostname) && hostname.startsWith('127.')) return true;
+    return false;
+  }
+
+  #isOfficialKnownDomain(hostname) {
+    return this.#brandRules.some((entry) =>
+      entry.official.some((dom) => hostname === dom || hostname.endsWith(`.${dom}`))
+    );
+  }
+
+  /**
+   * Memeriksa homograph/Unicode/punycode hanya pada hostname (membedakan hostname dari path).
+   * @param {string} rawHostname
+   * @param {string} parsedHostname
+   * @returns {Object|null}
+   */
+  #checkHomograph(rawHostname, parsedHostname) {
+    const cleanRawHost = String(rawHostname || '').trim();
+    const cleanParsedHost = String(parsedHostname || '').toLowerCase();
+
+    const hasCyrillic = URLDetector.#CYRILLIC_PATTERN.test(cleanRawHost);
+    const hasGreek = URLDetector.#GREEK_PATTERN.test(cleanRawHost);
+    const hasLatin = URLDetector.#LATIN_LETTER_PATTERN.test(cleanRawHost);
+    const hasNonAsciiHost = URLDetector.#NON_ASCII_PATTERN.test(cleanRawHost);
+    const isPunycode = cleanParsedHost.split('.').some((label) => label.startsWith('xn--'));
+
+    if (!hasNonAsciiHost && !isPunycode) {
+      return null;
+    }
+
+    const reasons = [];
+    if (hasCyrillic && hasLatin) {
+      reasons.push('mencampur huruf Latin dan aksara Cyrillic dalam satu hostname');
+    } else if (hasCyrillic) {
+      reasons.push('menggunakan aksara Cyrillic pada hostname yang dapat menyerupai huruf Latin');
+    } else if (hasGreek) {
+      reasons.push('menggunakan aksara Yunani pada hostname yang dapat menyerupai huruf Latin');
+    } else if (hasNonAsciiHost) {
+      reasons.push('menggunakan karakter Unicode non-ASCII pada hostname');
+    }
+
+    if (isPunycode) {
+      reasons.push(`memakai encoding punycode (${cleanParsedHost})`);
+    }
+
+    return {
+      id: 'url_homograph',
+      label: 'Indikasi Homograph / Punycode',
+      severity: 'High',
+      detail: `Hostname ${reasons.join(' serta ')}. Perlu verifikasi ejaan domain secara teliti.`
+    };
+  }
+
+  /**
+   * Memisahkan registrable domain dan subdomain tanpa menghitung public suffix/TLD sebagai subdomain.
+   * @param {string} hostname
+   * @returns {Object|null}
+   */
+  #checkExcessiveSubdomains(hostname) {
+    const labels = hostname.split('.').filter(Boolean);
+    if (labels.length < 3) return null;
+
+    const lastTwo = labels.slice(-2).join('.');
+    const baseLabelCount = URLDetector.#MULTI_PART_PUBLIC_SUFFIXES.has(lastTwo) ? 3 : 2;
+    const subdomainCount = Math.max(0, labels.length - baseLabelCount);
+
+    if (subdomainCount < this.#maxSubdomains) {
+      return null;
+    }
+
+    const subdomainPart = labels.slice(0, subdomainCount).join('.');
+    return {
+      id: 'url_excessive_subdomains',
+      label: 'Subdomain berlebihan',
+      severity: 'Medium',
+      detail: `Domain memiliki ${subdomainCount} tingkatan subdomain (${subdomainPart}) di atas batas wajar (${this.#maxSubdomains - 1}) yang dapat mengaburkan domain utama.`
+    };
+  }
+
+  /**
+   * Memeriksa penggunaan domain pemendek tautan (shortener).
+   * @param {string} hostname
+   * @returns {Object|null}
+   */
+  #checkShortener(hostname) {
+    const labels = hostname.split('.').filter(Boolean);
+    const rootTwo = labels.slice(-2).join('.');
+    if (!this.#shortenerDomains.has(hostname) && !this.#shortenerDomains.has(rootTwo)) {
+      return null;
+    }
+
+    return {
+      id: 'url_shortener',
+      label: 'URL Shortener',
+      severity: 'Low',
+      detail:
+        'Tautan menggunakan layanan URL shortener sehingga alamat tujuan akhir belum terlihat. Shortener tidak otomatis berbahaya, namun tujuan akhirnya perlu diperiksa terlebih dahulu.'
+    };
+  }
+
+  /**
+   * Mendeteksi kemiripan domain dengan brand populer (brand spoofing / typosquatting / leetspeak).
+   * @param {string} hostname
+   * @returns {Object|null}
+   */
+  #detectBrandLookalike(hostname) {
+    const deleetVariants = (str) => {
+      const base = str
+        .replace(/0/g, 'o')
+        .replace(/3/g, 'e')
+        .replace(/4/g, 'a')
+        .replace(/5/g, 's')
+        .replace(/7/g, 't')
+        .replace(/8/g, 'b')
+        .replace(/rn/g, 'm')
+        .replace(/vv/g, 'w');
+      return [base.replace(/1/g, 'l'), base.replace(/1/g, 'i')];
+    };
+
+    const labels = hostname.split('.').filter(Boolean);
+    const lastTwo = labels.slice(-2).join('.');
+    const baseLabelCount = URLDetector.#MULTI_PART_PUBLIC_SUFFIXES.has(lastTwo) ? 3 : 2;
+    const hostTokensRaw = hostname.split(/[.-]/).filter((t) => t.length >= 3);
+    const tld = labels[labels.length - 1] || '';
+
+    for (const entry of this.#brandRules) {
+      const isOfficial = entry.official.some(
+        (dom) => hostname === dom || hostname.endsWith(`.${dom}`)
+      );
+      if (isOfficial) continue;
+
+      for (const variantHost of deleetVariants(hostname)) {
+        const variantTokens = variantHost.split(/[.-]/).filter((t) => t.length >= 3);
+
+        for (const brandToken of entry.tokens) {
+          // 1. Token brand muncul utuh pada domain tidak resmi
+          //    (contoh: g00gle-login.example, paypa1-security.example, microsoft-security-check.example)
+          if (variantTokens.includes(brandToken)) {
+            const hasMoreSpecificContext =
+              hostTokensRaw.length > baseLabelCount ||
+              this.#suspiciousTlds.has(tld) ||
+              variantHost !== hostname ||
+              tld === 'example' ||
+              variantTokens.some(
+                (t) => t !== brandToken && URLDetector.#PHISHING_PATH_KEYWORDS.includes(t)
+              ) ||
+              labels.some((label) => label.includes('-') && label.includes(brandToken));
+
+            if (hasMoreSpecificContext || brandToken.length >= 5) {
+              return entry;
+            }
+          }
+
+          // 2. Token brand menempel pada kata gabungan panjang (contoh: klikbcalogin.com, paypallogin.xyz)
+          if (
+            brandToken.length >= 5 &&
+            variantTokens.some((t) => t.includes(brandToken) && t !== brandToken)
+          ) {
+            return entry;
+          }
+
+          // 3. Typosquatting dengan jarak edit Levenshtein = 1 (contoh: gogle, payapl, microsof)
+          if (brandToken.length >= 5) {
+            const hasTypo = variantTokens.some(
+              (t) =>
+                Math.abs(t.length - brandToken.length) <= 1 &&
+                this.#levenshtein(t, brandToken) === 1
+            );
+            if (hasTypo) {
+              return entry;
+            }
+          }
+        }
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Menghitung jarak edit Levenshtein untuk string pendek.
+   * @param {string} a
+   * @param {string} b
+   * @returns {number}
+   */
+  #levenshtein(a, b) {
+    const dp = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+    for (let i = 0; i <= a.length; i++) dp[i][0] = i;
+    for (let j = 0; j <= b.length; j++) dp[0][j] = j;
+
+    for (let i = 1; i <= a.length; i++) {
+      for (let j = 1; j <= b.length; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+      }
+    }
+    return dp[a.length][b.length];
+  }
+
+  /**
+   * Mendeteksi pola mencurigakan pada struktur URL:
+   * - penggunaan '@' pada authority
+   * - parameter redirect ke URL lain
+   * - encoding berlebihan / double-encoding
+   * - kombinasi domain mencurigakan dengan path login/verifikasi
+   * - TLD berisiko, banyak tanda hubung pada hostname, atau tautan .apk
+   * @param {Object} params
+   * @returns {Object|null}
+   */
+  #checkSuspiciousPatterns({
+    rawUrl,
+    rawAuthority,
+    parsed,
+    hostname,
+    isOfficial,
+    hasDomainAnomaly
+  }) {
+    const reasons = [];
+    const labels = hostname.split('.').filter(Boolean);
+    const tld = labels[labels.length - 1] || '';
+    const pathnameAndSearch = `${parsed.pathname}${parsed.search}`.toLowerCase();
+
+    // 1. '@' pada authority URL (bukan di query string email)
+    if (
+      parsed.username !== '' ||
+      parsed.password !== '' ||
+      rawAuthority.includes('@') ||
+      /%40/i.test(rawAuthority)
+    ) {
+      reasons.push('menggunakan simbol "@" pada authority URL untuk menyamarkan host tujuan');
+    }
+
+    // 2. Parameter redirect mencurigakan yang mengarah ke URL eksternal
+    for (const [paramKey, paramValue] of parsed.searchParams.entries()) {
+      const normalizedKey = paramKey.toLowerCase();
+      if (!URLDetector.#REDIRECT_PARAM_KEYS.has(normalizedKey)) continue;
+      const decodedVal = String(paramValue || '').trim().toLowerCase();
+      if (/^(?:https?:)?\/\/|^www\./i.test(decodedVal)) {
+        reasons.push(`memuat parameter redirect "${paramKey}" yang mengarah ke URL eksternal`);
+        break;
+      }
+    }
+
+    // 3. Encoding berlebihan atau double-encoding untuk menyamarkan URL
+    const percentMatches = rawUrl.match(URLDetector.#PERCENT_ENCODING_PATTERN) || [];
+    if (/%25(?:2f|3a|40|3f)/i.test(rawUrl) || percentMatches.length >= 6) {
+      reasons.push('mengandung encoding karakter berlebih yang berpotensi menyamarkan struktur URL');
+    }
+
+    // 4. Banyak tanda hubung pada hostname
+    if ((hostname.match(/-/g) || []).length >= 3) {
+      reasons.push('memiliki banyak tanda hubung (-) pada hostname');
+    }
+
+    // 5. TLD yang sering disalahgunakan
+    const hasSuspiciousTld = this.#suspiciousTlds.has(tld);
+    if (hasSuspiciousTld) {
+      reasons.push(`menggunakan ekstensi domain (.${tld}) yang sering dipakai tautan sementara`);
+    }
+
+    // 6. Path login/verifikasi sensitif HANYA bila dikombinasikan dengan domain mencurigakan
+    const matchedPathKeyword = URLDetector.#PHISHING_PATH_KEYWORDS.find((kw) =>
+      pathnameAndSearch.includes(kw)
+    );
+    const hasSuspiciousDomainCombo =
+      !isOfficial &&
+      (hasDomainAnomaly || hasSuspiciousTld || (hostname.match(/-/g) || []).length >= 2);
+    if (matchedPathKeyword && hasSuspiciousDomainCombo) {
+      reasons.push(
+        `menggabungkan jalur sensitif ("${matchedPathKeyword}") dengan domain mencurigakan`
+      );
+    }
+
+    // 7. Tautan mengarah langsung ke berkas .apk
+    if (/\.apk(?:\?|$)/i.test(pathnameAndSearch)) {
+      reasons.push('mengarah langsung ke berkas instalasi Android (.apk)');
+    }
+
+    if (reasons.length === 0) {
+      return null;
+    }
+
+    return {
+      id: 'url_suspicious_pattern',
+      label: 'Pola URL mencurigakan',
+      severity: reasons.length >= 2 ? 'High' : 'Medium',
+      detail: `Tautan ${reasons.join('; ')}.`
+    };
+  }
+}
+
 // Kompatibilitas browser (global) dan Node.js (untuk automated unit testing)
 if (typeof window !== 'undefined') {
   window.DetectionStrategy = DetectionStrategy;
   window.BaseDetector = BaseDetector;
   window.OTPDetector = OTPDetector;
+  window.URLDetector = URLDetector;
 }
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     DetectionStrategy,
     BaseDetector,
-    OTPDetector
+    OTPDetector,
+    URLDetector
   };
 }
