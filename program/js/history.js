@@ -32,6 +32,8 @@ class HistoryManager {
   #maxItems;
   #idCounter;
   #lastError;
+  #cachedRawSnapshot;
+  #cachedEntries;
 
   /**
    * @param {Object} [options={}]
@@ -67,6 +69,8 @@ class HistoryManager {
     this.#maxItems = resolvedMaxItems;
     this.#idCounter = 0;
     this.#lastError = null;
+    this.#cachedRawSnapshot = undefined;
+    this.#cachedEntries = null;
   }
 
   /**
@@ -188,7 +192,7 @@ class HistoryManager {
       return null;
     }
     const cleanId = id.trim();
-    const entries = this.getAll();
+    const entries = this.#getInternalEntries();
     const found = entries.find((entry) => entry.id === cleanId);
     return found ? HistoryManager.#cloneRecord(found) : null;
   }
@@ -230,6 +234,8 @@ class HistoryManager {
       } else {
         this.#storage.setItem(this.#storageKey, '[]');
       }
+      this.#cachedRawSnapshot = undefined;
+      this.#cachedEntries = [];
       this.#lastError = null;
       return true;
     } catch (err) {
@@ -247,22 +253,26 @@ class HistoryManager {
    * @returns {Array<Object>}
    */
   search(query = '') {
-    const entries = this.getAll();
+    const entries = this.#getInternalEntries();
 
     if (query === undefined || query === null) {
-      return entries;
+      return entries.map((entry) => HistoryManager.#cloneRecord(entry));
     }
 
     if (typeof query === 'string') {
       const needle = query.trim().toLowerCase();
       if (!needle) {
-        return entries;
+        return entries.map((entry) => HistoryManager.#cloneRecord(entry));
       }
-      return entries.filter((entry) => HistoryManager.#matchesKeyword(entry, needle));
+      return entries
+        .filter((entry) => HistoryManager.#matchesKeyword(entry, needle))
+        .map((entry) => HistoryManager.#cloneRecord(entry));
     }
 
     if (typeof query === 'object' && !Array.isArray(query)) {
-      return HistoryManager.#filterByCriteria(entries, query);
+      return HistoryManager.#filterByCriteria(entries, query).map((entry) =>
+        HistoryManager.#cloneRecord(entry)
+      );
     }
 
     return [];
@@ -281,7 +291,7 @@ class HistoryManager {
    * }}
    */
   getStatistics() {
-    const entries = this.getAll();
+    const entries = this.#getInternalEntries();
     const riskLevelCounts = {
       Low: 0,
       Medium: 0,
@@ -749,11 +759,27 @@ class HistoryManager {
    * serta kompatibilitas terhadap format data lama.
    * @returns {Array<Object>}
    */
+  #getInternalEntries() {
+    if (!this.isStorageAvailable()) {
+      this.#cachedRawSnapshot = undefined;
+      this.#cachedEntries = null;
+      this.#lastError = {
+        code: 'STORAGE_UNAVAILABLE',
+        message: 'LocalStorage tidak tersedia; mengembalikan daftar riwayat kosong.'
+      };
+      return [];
+    }
+
+    return this.#readAndSortEntries();
+  }
+
   #readAndSortEntries() {
     let raw = null;
     try {
       raw = this.#storage.getItem(this.#storageKey);
     } catch (err) {
+      this.#cachedRawSnapshot = undefined;
+      this.#cachedEntries = null;
       this.#lastError = {
         code: 'STORAGE_READ_FAILED',
         message: `Gagal membaca riwayat dari localStorage: ${err instanceof Error ? err.message : String(err)}`
@@ -762,11 +788,20 @@ class HistoryManager {
     }
 
     if (raw === null || raw === undefined || raw === '') {
+      this.#cachedRawSnapshot = raw;
+      this.#cachedEntries = [];
       this.#lastError = null;
       return [];
     }
 
+    if (raw === this.#cachedRawSnapshot && Array.isArray(this.#cachedEntries)) {
+      this.#lastError = null;
+      return this.#cachedEntries;
+    }
+
     if (typeof raw !== 'string') {
+      this.#cachedRawSnapshot = undefined;
+      this.#cachedEntries = null;
       this.#lastError = {
         code: 'CORRUPT_STORAGE_DATA',
         message: 'Data riwayat di localStorage bukan berupa string JSON.'
@@ -778,6 +813,8 @@ class HistoryManager {
     try {
       parsed = JSON.parse(raw);
     } catch (err) {
+      this.#cachedRawSnapshot = undefined;
+      this.#cachedEntries = null;
       this.#lastError = {
         code: 'CORRUPT_JSON',
         message: `JSON riwayat rusak dan diabaikan secara aman: ${err instanceof Error ? err.message : String(err)}`
@@ -795,6 +832,8 @@ class HistoryManager {
           : null;
 
     if (!rawList) {
+      this.#cachedRawSnapshot = undefined;
+      this.#cachedEntries = null;
       this.#lastError = {
         code: 'INVALID_STORAGE_SCHEMA',
         message: 'Struktur JSON riwayat tidak berupa array yang valid.'
@@ -814,7 +853,10 @@ class HistoryManager {
       }
     }
 
-    return HistoryManager.#sortEntriesNewestFirst(normalized);
+    const sorted = HistoryManager.#sortEntriesNewestFirst(normalized);
+    this.#cachedRawSnapshot = raw;
+    this.#cachedEntries = sorted;
+    return sorted;
   }
 
   /**
@@ -896,8 +938,12 @@ class HistoryManager {
 
     try {
       this.#storage.setItem(this.#storageKey, serialized);
+      this.#cachedRawSnapshot = serialized;
+      this.#cachedEntries = entries.map((entry) => HistoryManager.#cloneRecord(entry));
       this.#lastError = null;
     } catch (err) {
+      this.#cachedRawSnapshot = undefined;
+      this.#cachedEntries = null;
       const translated = HistoryManager.#translateStorageError(err, 'menyimpan riwayat');
       this.#lastError = { code: translated.code, message: translated.message };
       throw translated;
@@ -938,6 +984,9 @@ class HistoryManager {
    * @returns {Array<Object>}
    */
   static #sortEntriesNewestFirst(entries) {
+    if (entries.length <= 1) {
+      return entries;
+    }
     return entries
       .map((item, idx) => ({ item, idx, ms: Date.parse(item.timestamp) || 0 }))
       .sort((a, b) => {

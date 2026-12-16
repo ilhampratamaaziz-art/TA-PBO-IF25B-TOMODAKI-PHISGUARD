@@ -1549,6 +1549,23 @@ class PhishGuardApp {
     }
   }
 
+  #createBatchTarget(container) {
+    if (this.#document && typeof this.#document.createDocumentFragment === 'function') {
+      return this.#document.createDocumentFragment();
+    }
+    return container;
+  }
+
+  #commitBatchTarget(container, batchTarget) {
+    if (
+      batchTarget &&
+      batchTarget !== container &&
+      typeof container.appendChild === 'function'
+    ) {
+      container.appendChild(batchTarget);
+    }
+  }
+
   #updateCharacterCounter(length) {
     const charCounter = this.#getElement('char-counter');
     if (charCounter) {
@@ -1647,7 +1664,11 @@ class PhishGuardApp {
     const searchInput = this.#getElement('history-search');
     if (searchInput && typeof searchInput.addEventListener === 'function') {
       searchInput.addEventListener('input', () => {
-        this.#historyQuery = typeof searchInput.value === 'string' ? searchInput.value : '';
+        const nextQuery = typeof searchInput.value === 'string' ? searchInput.value : '';
+        if (nextQuery === this.#historyQuery) {
+          return;
+        }
+        this.#historyQuery = nextQuery;
         this.#syncHistoryViews();
       });
     }
@@ -1657,7 +1678,11 @@ class PhishGuardApp {
       for (const btn of filterButtons) {
         if (btn && typeof btn.addEventListener === 'function') {
           btn.addEventListener('click', () => {
-            this.#historyFilter = btn.getAttribute ? btn.getAttribute('data-filter') || 'all' : 'all';
+            const nextFilter = btn.getAttribute ? btn.getAttribute('data-filter') || 'all' : 'all';
+            if (nextFilter === this.#historyFilter) {
+              return;
+            }
+            this.#historyFilter = nextFilter;
             for (const other of filterButtons) {
               if (other && other.classList) {
                 other.classList.remove('active');
@@ -2228,24 +2253,27 @@ class PhishGuardApp {
       tagsEl.children.length = 0;
     }
 
+    const indBatch = this.#createBatchTarget(tagsEl);
     const appendTag = (text, extraClass) => {
-      if (!text || typeof tagsEl.appendChild !== 'function') {
+      if (!text || typeof indBatch.appendChild !== 'function') {
         return;
       }
       const span = this.#document.createElement('span');
       span.className = extraClass ? `tag demo-tag ${extraClass}` : 'tag demo-tag';
       span.textContent = text;
-      tagsEl.appendChild(span);
+      indBatch.appendChild(span);
     };
 
     if (!state.ok || !state.snapshot) {
       appendTag(state.errorMessage || 'Analisis gagal', 'demo-tag--error');
+      this.#commitBatchTarget(tagsEl, indBatch);
       return;
     }
 
     const { snapshot } = state;
     if (snapshot.indicators.length === 0) {
       appendTag('Aman: Tidak ditemukan indikator ancaman', 'demo-tag--safe');
+      this.#commitBatchTarget(tagsEl, indBatch);
       return;
     }
 
@@ -2259,6 +2287,7 @@ class PhishGuardApp {
     if (snapshot.recommendations.length > 0) {
       appendTag(`Saran: ${snapshot.recommendations[0]}`, 'demo-tag--recommendation');
     }
+    this.#commitBatchTarget(tagsEl, indBatch);
   }
 
   /**
@@ -2609,11 +2638,12 @@ class PhishGuardApp {
     const indicatorsContainer = this.#getElement('indicators-container');
     if (indicatorsContainer && typeof this.#document.createElement === 'function') {
       this.#clearElementChildren(indicatorsContainer);
+      const indFragment = this.#createBatchTarget(indicatorsContainer);
       if (result.indicators.length === 0) {
         const emptyInfo = this.#document.createElement('p');
         emptyInfo.className = 'empty-indicator-note';
         emptyInfo.textContent = 'Tidak ada indikator risiko yang terdeteksi oleh aturan lokal.';
-        indicatorsContainer.appendChild(emptyInfo);
+        indFragment.appendChild(emptyInfo);
       } else {
         for (const ind of result.indicators) {
           const card = this.#document.createElement('div');
@@ -2636,19 +2666,21 @@ class PhishGuardApp {
           header.appendChild(meta);
           card.appendChild(header);
           card.appendChild(reason);
-          indicatorsContainer.appendChild(card);
+          indFragment.appendChild(card);
         }
       }
+      this.#commitBatchTarget(indicatorsContainer, indFragment);
     }
 
     const urlsContainer = this.#getElement('urls-container');
     if (urlsContainer && typeof this.#document.createElement === 'function') {
       this.#clearElementChildren(urlsContainer);
+      const urlFragment = this.#createBatchTarget(urlsContainer);
       if (result.urls.length === 0) {
         const noUrl = this.#document.createElement('p');
         noUrl.className = 'empty-url-note';
         noUrl.textContent = 'Tidak ditemukan URL pada pesan ini.';
-        urlsContainer.appendChild(noUrl);
+        urlFragment.appendChild(noUrl);
       } else {
         for (const urlInfo of result.urls) {
           const row = this.#document.createElement('div');
@@ -2658,14 +2690,16 @@ class PhishGuardApp {
               ? ` [${urlInfo.flags.map((f) => f.label).filter(Boolean).join(', ')}]`
               : '';
           row.textContent = `${urlInfo.hostname || '-'} (${urlInfo.protocol || 'unknown'})${flagLabels} — ${urlInfo.note || ''}`;
-          urlsContainer.appendChild(row);
+          urlFragment.appendChild(row);
         }
       }
+      this.#commitBatchTarget(urlsContainer, urlFragment);
     }
 
     const recList = this.#getElement('recommendations-list');
     if (recList && typeof this.#document.createElement === 'function') {
       this.#clearElementChildren(recList);
+      const recFragment = this.#createBatchTarget(recList);
       const recs =
         result.recommendations.length > 0
           ? result.recommendations
@@ -2673,19 +2707,22 @@ class PhishGuardApp {
       for (const rec of recs) {
         const li = this.#document.createElement('li');
         li.textContent = rec;
-        recList.appendChild(li);
+        recFragment.appendChild(li);
       }
+      this.#commitBatchTarget(recList, recFragment);
     }
 
     const breakdownEl = this.#getElement('score-breakdown');
     if (breakdownEl && typeof this.#document.createElement === 'function') {
       this.#clearElementChildren(breakdownEl);
+      const breakdownFragment = this.#createBatchTarget(breakdownEl);
       for (const b of result.scoreBreakdown) {
         const row = this.#document.createElement('div');
         row.className = 'breakdown-row';
         row.textContent = `${b.label}: ${b.appliedWeight} poin (${b.note})`;
-        breakdownEl.appendChild(row);
+        breakdownFragment.appendChild(row);
       }
+      this.#commitBatchTarget(breakdownEl, breakdownFragment);
     }
   }
 
@@ -2830,6 +2867,7 @@ class PhishGuardApp {
     if (tableWrap && tableWrap.classList) tableWrap.classList.remove('is-hidden');
     if (emptyState && emptyState.classList) emptyState.classList.add('is-hidden');
 
+    const rowsBatch = this.#createBatchTarget(tbody);
     records.forEach((record, index) => {
       const tr = this.#document.createElement('tr');
       const indicators = Array.isArray(record.indicators) ? record.indicators : [];
@@ -2915,8 +2953,9 @@ class PhishGuardApp {
       tdActions.appendChild(deleteBtn);
       tr.appendChild(tdActions);
 
-      tbody.appendChild(tr);
+      rowsBatch.appendChild(tr);
     });
+    this.#commitBatchTarget(tbody, rowsBatch);
   }
 }
 

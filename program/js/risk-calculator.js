@@ -316,6 +316,7 @@ class RiskCalculator {
 
   #weights;
   #overlapGroups;
+  #overlapGroupIdSets;
   #categories;
 
   /**
@@ -404,6 +405,10 @@ class RiskCalculator {
         maxContribution: 44
       }
     };
+
+    this.#overlapGroupIdSets = new Map(
+      Object.entries(this.#overlapGroups).map(([name, group]) => [name, new Set(group.ids)])
+    );
 
     // Klasifikasi 4 tingkat risiko standar: Low, Medium, High, Critical
     this.#categories = [
@@ -582,10 +587,10 @@ class RiskCalculator {
     let totalBaseWeight = 0;
 
     // 1. Evaluasi grup indikator tumpang tindih dengan overlap dampening
-    for (const [, group] of Object.entries(this.#overlapGroups)) {
-      const members = uniqueIndicators
-        .filter((ind) => group.ids.includes(ind.id))
-        .sort((a, b) => b.baseWeight - a.baseWeight || a.id.localeCompare(b.id));
+    for (const [groupName, group] of Object.entries(this.#overlapGroups)) {
+      const groupIdSet = this.#overlapGroupIdSets.get(groupName);
+      // uniqueIndicators sudah terurut berdasarkan baseWeight menurun & id naik
+      const members = uniqueIndicators.filter((ind) => groupIdSet.has(ind.id));
 
       if (members.length === 0) continue;
 
