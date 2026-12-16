@@ -536,3 +536,36 @@ select {
   height: 16px;
   color: var(--color-electric);
 }
+
+/* Interactive Hero Demo Widget (Dark Elevated Surface + Restrained Ambient Glow) */
+.hero-demo {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  color: var(--color-text);
+  box-shadow: var(--shadow-md), 0 0 40px rgba(37, 99, 235, 0.14);
+  position: relative;
+  animation: fadeUp 460ms var(--ease-out) 80ms both;
+}
+
+.demo-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: 16px;
+}
+
+.demo-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
