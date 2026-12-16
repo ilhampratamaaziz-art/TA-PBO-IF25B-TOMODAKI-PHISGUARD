@@ -161,3 +161,24 @@
       <button type="button" class="btn btn-secondary btn-sm" data-close-modal="detail-modal">Tutup</button>
     </div>
   </dialog>
+  <!-- Confirm Clear All Modal -->
+  <dialog class="pg-modal pg-modal--sm" id="confirm-clear-modal" aria-labelledby="confirm-clear-title">
+    <div class="modal-header">
+      <h2 id="confirm-clear-title">Hapus seluruh riwayat?</h2>
+      <button type="button" class="modal-close" data-close-modal="confirm-clear-modal" aria-label="Tutup modal">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p class="modal-confirm-text">
+        Tindakan ini akan menghapus semua hasil pemeriksaan yang tersimpan di localStorage browser ini secara permanen dan tidak bisa dikembalikan.
+      </p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary btn-sm" data-close-modal="confirm-clear-modal">Batal</button>
+      <button type="button" class="btn btn-danger-solid btn-sm" id="confirm-clear-btn">Ya, Hapus Semua</button>
+    </div>
+  </dialog>
