@@ -25,7 +25,12 @@ describe('ScamDetector (Foundation — TASK #7A)', () => {
       assert.equal(detector.getCategory(), 'Pola Rekayasa Sosial');
       assert.ok(detector.getDescription().length > 0);
       assert.equal(detector.getMaxLength(), BaseDetector.DEFAULT_MAX_LENGTH);
-      assert.deepEqual(detector.getRegisteredRuleIds(), ['account_threat', 'fake_prize', 'money_transfer']);
+      assert.deepEqual(detector.getRegisteredRuleIds(), [
+        'account_threat',
+        'fake_prize',
+        'money_transfer',
+        'social_engineering'
+      ]);
       assert.deepEqual(new ScamDetector({ rules: [] }).getRegisteredRuleIds(), []);
     });
 
@@ -34,7 +39,12 @@ describe('ScamDetector (Foundation — TASK #7A)', () => {
       const ids = detector.getRegisteredRuleIds();
       ids.push('injected_rule');
 
-      assert.deepEqual(detector.getRegisteredRuleIds(), ['account_threat', 'fake_prize', 'money_transfer']);
+      assert.deepEqual(detector.getRegisteredRuleIds(), [
+        'account_threat',
+        'fake_prize',
+        'money_transfer',
+        'social_engineering'
+      ]);
       assert.throws(() => new ScamDetector({ rules: 'bukan-array' }), TypeError);
       assert.throws(() => new ScamDetector({ rules: [null] }), TypeError);
       assert.throws(() => new ScamDetector({ rules: [{ id: '' }] }), TypeError);
@@ -876,5 +886,241 @@ describe('ScamDetector — Money Transfer Scam Detection (TASK #7D)', () => {
       scoreBreakdown: singleCalc.breakdown
     });
     assert.equal(ScanResult.fromJSON(scanResult.toJSON()).score, 28);
+  });
+});
+
+describe('ScamDetector — Social Engineering Detection (TASK #7E)', () => {
+  it('1. mendeteksi ancaman hukum atau surat penangkapan palsu', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Identitas Anda diduga terlibat kasus pencucian uang dan surat penangkapan akan diterbitkan.',
+      'Anda terancam hukuman pidana dan masuk daftar hitam jika mengabaikan panggilan pengadilan ini.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(
+        res.some((i) => i.id === 'social_engineering'),
+        true,
+        `Gagal deteksi ancaman hukum: "${msg}"`
+      );
+    }
+  });
+
+  it('2. mendeteksi desakan tindakan dengan tekanan waktu yang disertai manipulasi sosial', () => {
+    const detector = new ScamDetector();
+    const msg =
+      'Jangan tunda sedetik pun! Segera ikuti instruksi petugas kami dalam waktu 15 menit sekarang juga atau konsekuensi hukum berat akan diproses.';
+
+    const res = detector.execute(msg);
+    assert.equal(res.some((i) => i.id === 'social_engineering'), true);
+  });
+
+  it('3. mendeteksi instruksi merahasiakan komunikasi atau transaksi', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Harap rahasiakan transaksi ini dan jangan beri tahu siapa pun termasuk keluarga Anda.',
+      'Jaga kerahasiaan komunikasi ini, dilarang ceritakan masalah ini kepada orang lain.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(
+        res.some((i) => i.id === 'social_engineering'),
+        true,
+        `Gagal deteksi instruksi kerahasiaan: "${msg}"`
+      );
+    }
+  });
+
+  it('4. mendeteksi larangan menghubungi bank atau pihak resmi', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Jangan menghubungi pihak bank atau call center resmi selama pemeriksaan berlangsung.',
+      'Anda tidak perlu konfirmasi ke kantor cabang atau polisi karena masalah ini ditangani langsung.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(
+        res.some((i) => i.id === 'social_engineering'),
+        true,
+        `Gagal deteksi larangan kontak resmi: "${msg}"`
+      );
+    }
+  });
+
+  it('5. mendeteksi penyamaran sebagai petugas bank, polisi, pemerintah, atau administrator', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Saya petugas resmi dari Kepolisian yang sedang menangani kasus rekening Anda, wajib segera verifikasi.',
+      'Kami dari pihak bank dan administrator keamanan sistem, ikuti arahan saya sekarang untuk pemeriksaan.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(
+        res.some((i) => i.id === 'social_engineering'),
+        true,
+        `Gagal deteksi penyamaran petugas: "${msg}"`
+      );
+    }
+  });
+
+  it('6. mendeteksi manipulasi rasa takut dan instruksi patuh tanpa verifikasi', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Ikuti saja semua arahan saya tanpa perlu verifikasi lagi agar terhindar dari akibat fatal.',
+      'Aset dan harta Anda dalam bahaya dan akan disita, lakukan persis seperti yang saya perintahkan.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(
+        res.some((i) => i.id === 'social_engineering'),
+        true,
+        `Gagal deteksi manipulasi rasa takut: "${msg}"`
+      );
+    }
+  });
+
+  it('7. mendeteksi variasi taktik rekayasa sosial dalam bahasa Inggris sederhana', () => {
+    const detector = new ScamDetector();
+    const englishCases = [
+      'This is an official police officer. Do not contact your bank and keep this call strictly confidential or a warrant for your arrest will be issued.',
+      'Follow all my instructions without verifying within 15 minutes to avoid legal consequences.'
+    ];
+
+    for (const msg of englishCases) {
+      const res = detector.execute(msg);
+      assert.equal(
+        res.some((i) => i.id === 'social_engineering'),
+        true,
+        `Gagal deteksi bahasa Inggris: "${msg}"`
+      );
+    }
+  });
+
+  it('8. mendeteksi pesan rekayasa sosial multi-kalimat dan mengombinasikan dengan rule scam lain', () => {
+    const detector = new ScamDetector();
+
+    const multiSentence =
+      'Saya administrator keamanan resmi dari pemerintah.\nJangan laporkan hal ini kepada keluarga dan ikuti arahan kami dalam 30 menit sekarang juga.';
+    assert.equal(
+      detector.execute(multiSentence).some((i) => i.id === 'social_engineering'),
+      true
+    );
+
+    const combined =
+      'Saya petugas resmi kepolisian. Identitas Anda terlibat pencucian uang sehingga akun Anda akan diblokir.\nJangan hubungi pihak bank dan segera transfer dana jaminan Rp500.000 ke rekening kami.';
+    const ids = detector.execute(combined).map((i) => i.id).sort();
+    assert.deepEqual(ids, ['account_threat', 'money_transfer', 'social_engineering']);
+  });
+
+  it('9. mencegah false positive pada pesan edukasi keamanan dan arahan kontak resmi', () => {
+    const detector = new ScamDetector();
+    const eduCases = [
+      'Jangan membagikan PIN kepada siapa pun.',
+      'Hubungi bank melalui nomor resmi jika menemukan transaksi mencurigakan.',
+      'Rahasiakan kata sandi akun Anda.',
+      'Please contact your bank using its official phone number.',
+      'Cara mengenali taktik rekayasa sosial dan ancaman hukum palsu di media sosial.'
+    ];
+
+    for (const msg of eduCases) {
+      assert.deepEqual(
+        detector.execute(msg),
+        [],
+        `Pesan edukasi seharusnya tidak memicu social_engineering: "${msg}"`
+      );
+    }
+  });
+
+  it('10. mencegah false positive pada pengumuman keselamatan dan kalimat mendesak biasa', () => {
+    const detector = new ScamDetector();
+    const safetyAndNormalCases = [
+      'Segera evakuasi jika terjadi kebakaran.',
+      'Polisi mengimbau masyarakat tetap tenang.',
+      'Tolong segera kirimkan draf laporan praktikum sebelum sore nanti.',
+      'Tim administrator IT akan melakukan pemeliharaan server kampus malam ini.'
+    ];
+
+    for (const msg of safetyAndNormalCases) {
+      assert.deepEqual(
+        detector.execute(msg),
+        [],
+        `Pengumuman keselamatan / pesan normal seharusnya tidak memicu indikator: "${msg}"`
+      );
+    }
+  });
+
+  it('11. memastikan rule account_threat, fake_prize, dan money_transfer tetap bekerja tanpa regresi', () => {
+    const detector = new ScamDetector();
+
+    assert.deepEqual(
+      detector.execute('Akun Anda akan segera diblokir.').map((i) => i.id),
+      ['account_threat']
+    );
+    assert.deepEqual(
+      detector
+        .execute('Selamat! Nomor HP Anda terpilih sebagai pemenang undian berhadiah uang tunai.')
+        .map((i) => i.id),
+      ['fake_prize']
+    );
+    assert.deepEqual(
+      detector
+        .execute('Segera transfer biaya administrasi Rp150.000 ke rekening 1234567890 agar pencairan dana diproses.')
+        .map((i) => i.id),
+      ['money_transfer']
+    );
+  });
+
+  it('12. memvalidasi struktur lengkap indikator social_engineering serta integrasi RiskCalculator & ScanResult', () => {
+    const detector = new ScamDetector();
+    const message =
+      'Jangan menghubungi pihak bank dan rahasiakan transaksi ini dari siapa pun, surat penangkapan akan diterbitkan jika tidak patuh.';
+    const indicators = detector.execute(message);
+
+    assert.equal(indicators.length, 1);
+    const ind = indicators[0];
+
+    const requiredKeys = [
+      'id',
+      'name',
+      'category',
+      'detector',
+      'severity',
+      'weight',
+      'description',
+      'reason',
+      'evidence',
+      'recommendation'
+    ];
+    for (const key of requiredKeys) {
+      assert.ok(Object.prototype.hasOwnProperty.call(ind, key), `Field "${key}" wajib ada`);
+    }
+
+    assert.equal(ind.id, 'social_engineering');
+    assert.equal(ind.name, 'Manipulasi Psikologis dan Rekayasa Sosial');
+    assert.equal(ind.category, 'Rekayasa Sosial');
+    assert.equal(ind.detector, 'ScamDetector');
+    assert.equal(ind.severity, 'High');
+    assert.equal(ind.weight, 26);
+
+    const calc = new RiskCalculator().calculate(indicators);
+    assert.equal(calc.score, 26);
+    assert.equal(calc.riskLevel, 'Medium');
+
+    const scanResult = new ScanResult({
+      message,
+      score: calc.score,
+      category: calc.category,
+      categoryKey: calc.categoryKey,
+      summary: calc.summary,
+      indicators,
+      recommendations: indicators.map((i) => i.recommendation),
+      scoreBreakdown: calc.breakdown
+    });
+    assert.equal(ScanResult.fromJSON(scanResult.toJSON()).score, 26);
   });
 });

@@ -1613,6 +1613,7 @@ class URLDetector extends BaseDetector {
  * - Account Threat Detection (account_threat)
  * - Fake Prize & Lottery Detection (fake_prize)
  * - Money Transfer Scam Detection (money_transfer)
+ * - Social Engineering Detection (social_engineering)
  */
 class ScamDetector extends BaseDetector {
   static #DESCRIPTIVE_SCAM_EDUCATION_PATTERNS = [
@@ -1692,6 +1693,48 @@ class ScamDetector extends BaseDetector {
   static #TRANSFER_ACTION_URGENCY_CUE_PATTERN =
     /\b(?:segera\s+(?:(?:men)?transfer|bayar|lunasi|kirim(?:kan)?)|maksimal\s+hari\s+ini|dalam\s+(?:\d+\s*x\s*)?\d+\s*jam|batas\s+waktu|agar\s+(?:dana\s+cair|akun\s+(?:aktif|tidak))|immediately\s+(?:pay|transfer|send))\b/i;
 
+  static #SE_SAFETY_OR_GUIDANCE_PATTERNS = [
+    /\b(?:evakuasi|kebakaran|gempa(?:\s+bumi)?|banjir|tsunami|bencana|keadaan\s+darurat\s+keselamatan|emergency\s+evacuation)\b/i,
+    /\b(?:polisi|aparat|pemerintah|petugas)\s+(?:mengimbau|menghimbau|meminta)\s+(?:masyarakat|warga|publik)\s+(?:untuk\s+)?(?:tetap\s+tenang|waspada|berhati-hati)\b/i,
+    /\b(?:rahasiakan|jaga\s+kerahasiaan|jangan\s+(?:pernah\s+)?(?:membagikan|memberikan|sebutkan))\s+(?:kode\s+otp|otp|pin|password|kata\s+sandi|cvv|kredensial)\b/i,
+    /\b(?:cara\s+(?:mengenali|menghindari)|waspadai|edukasi|tips)\b[\s\S]{0,40}\b(?:rekayasa\s+sosial|social\s+engineering|penyamaran|ancaman\s+hukum\s+palsu)\b/i
+  ];
+
+  static #SE_OFFICIAL_CONTACT_ADVISORY_PATTERN =
+    /\b(?:hubungi|kontak|datangi|konfirmasi\s+ke|contact|call)\s+(?:pihak\s+|your\s+)?(?:bank|call\s+center|polisi|instansi\s+resmi)\s+(?:melalui|lewat|via|using|at)\s+(?:nomor|saluran|kanal|its\s+official)\s+(?:resmi|phone\s+number)\b/i;
+
+  static #SE_LEGAL_THREAT_PATTERNS = [
+    /\b(?:surat\s+(?:penangkapan|panggilan\s+(?:polisi|pengadilan|kejaksaan|resmi))|perintah\s+penangkapan|terancam\s+(?:hukuman\s+)?(?:penjara|pidana|hukum)|diproses\s+(?:secara\s+)?(?:hukum|pidana)|terlibat\s+(?:kasus\s+|tindak\s+)?(?:pidana|pencucian\s+uang|kejahatan|penipuan|judi\s+online)|masuk\s+(?:daftar\s+hitam|dpo)|tuntutan\s+pidana|sanksi\s+pidana)\b/i,
+    /\b(?:warrant\s+for\s+(?:your\s+)?arrest|under\s+police\s+investigation|face\s+(?:criminal\s+charges|arrest|lawsuit|legal\s+action)|legal\s+consequences|be\s+arrested)\b/i
+  ];
+
+  static #SE_SECRECY_PATTERNS = [
+    /\b(?:jangan|dilarang|tidak\s+boleh)\s+(?:beri\s*tahu|beritahu|ceritakan|sampaikan|laporkan|bilang)\s+(?:hal\s+ini\s+|masalah\s+ini\s+)?(?:kepada|ke)\s+(?:siapa\s+pun|siapapun|orang\s+lain|keluarga|teman|pihak\s+lain)\b/i,
+    /\b(?:rahasiakan|jaga\s+kerahasiaan)\s+(?:komunikasi|percakapan|transaksi|proses|urusan|masalah|pembicaraan|hal)\s+ini\b/i,
+    /\b(?:do\s+not|don't|never)\s+tell\s+anyone\b|\bkeep\s+(?:this|our)\s+(?:call|conversation|transaction|matter|process)\s+(?:strictly\s+)?(?:confidential|secret|between\s+us)\b/i
+  ];
+
+  static #SE_FORBID_OFFICIAL_CONTACT_PATTERNS = [
+    /\b(?:jangan|dilarang|tidak\s+(?:perlu|boleh)|hindari|stop)\s+(?:menghubungi|menelepon|menelpon|konfirmasi\s+ke|datang\s+ke|bertanya\s+ke)\s+(?:pihak\s+)?(?:bank|call\s+center|cs\s+resmi|customer\s+service|kantor\s+cabang|polisi|instansi\s+resmi|petugas\s+resmi)\b/i,
+    /\b(?:do\s+not|don't|never)\s+(?:contact|call|visit|check\s+with)\s+(?:your\s+)?(?:bank|official\s+(?:support|number)|customer\s+service|police|branch)\b/i
+  ];
+
+  static #SE_IMPERSONATION_CLAIMS_PATTERN =
+    /\b(?:(?:saya|kami)\s+(?:adalah\s+|dari\s+)?(?:(?:petugas|pegawai|staf|admin|administrator|pejabat|penyidik|inspektur|perwakilan|tim\s+keamanan)\s+(?:resmi\s+)?(?:dari\s+)?(?:pihak\s+)?|pihak\s+)(?:bank|kepolisian|polri|kejaksaan|pengadilan|pemerintah|kementerian|djp|pajak|kominfo|dukcapil|keamanan\s+sistem)|petugas\s+(?:resmi\s+)?(?:kepolisian|polri|bank|pajak|pemerintah)|administrator\s+keamanan\s+resmi|(?:this\s+is\s+(?:an\s+)?official|speaking\s+from|officer\s+from)\s+(?:police|bank|government|security\s+department|tax\s+office))\b/i;
+
+  static #SE_IMPERSONATION_CONTEXT_CUE_PATTERN =
+    /\b(?:menangani\s+kasus|rekening\s+anda|identitas\s+anda|kasus\s+anda|pemeriksaan|ikuti\s+arahan|segera|wajib|verifikasi|rahasia|jangan\s+(?:hubungi|beri\s+tahu)|handle\s+your\s+case|follow\s+my\s+instructions|confidential|bank|arrest)\b/i;
+
+  static #SE_FEAR_AND_OBEDIENCE_PATTERNS = [
+    /\b(?:ikuti(?:\s+saja)?|patuhi|jalankan)\s+(?:semua\s+)?(?:arahan|instruksi|perintah|prosedur)\s+(?:saya|kami|petugas)(?:\s+tanpa\s+(?:perlu\s+)?(?:verifikasi|bertanya|cek|konfirmasi|ragu))?\b/i,
+    /\blakukan\s+(?:persis\s+)?seperti\s+yang\s+(?:saya|kami)\s+(?:arahkan|perintahkan)\b/i,
+    /\b(?:terhindar\s+dari\s+)?(?:akibat|konsekuensi|dampak)\s+(?:fatal|hukum\s+berat|serius)|(?:harta|aset|rekening)\s+anda\s+(?:dalam\s+bahaya|akan\s+disita)\b/i,
+    /\bfollow\s+(?:all\s+)?(?:my|our)\s+instructions\s+without\s+(?:verifying|checking|questioning)\b|\bact\s+(?:now|immediately)\s+to\s+avoid\s+(?:severe|legal)\s+consequences\b/i
+  ];
+
+  static #SE_TIME_PRESSURE_PATTERN =
+    /\b(?:dalam\s+(?:waktu\s+)?(?:\d+\s*(?:menit|jam)|1\s*x\s*24\s*jam)|(?:sekarang|detik\s+ini|saat\s+ini)\s+juga|jangan\s+tunda\s+(?:sedetik\s+pun|lagi)|within\s+\d+\s*(?:minutes?|hours?)|right\s+now|immediately)\b/i;
+
   #rules;
 
   /**
@@ -1724,7 +1767,8 @@ class ScamDetector extends BaseDetector {
     return [
       ScamDetector.#createAccountThreatRule(),
       ScamDetector.#createFakePrizeRule(),
-      ScamDetector.#createMoneyTransferRule()
+      ScamDetector.#createMoneyTransferRule(),
+      ScamDetector.#createSocialEngineeringRule()
     ];
   }
 
@@ -1925,6 +1969,115 @@ class ScamDetector extends BaseDetector {
     const isCompletedReceipt = ScamDetector.#TRANSFER_COMPLETED_RECEIPT_PATTERN.test(sentence);
     const hasUrgentCoercion = ScamDetector.#TRANSFER_ACTION_URGENCY_CUE_PATTERN.test(sentence);
     return isCompletedReceipt && !hasUrgentCoercion;
+  }
+
+  /**
+   * Rule deteksi pola manipulasi psikologis dan rekayasa sosial (ID & EN):
+   * ancaman hukum/penangkapan palsu, tekanan waktu yang disertai manipulasi,
+   * instruksi kerahasiaan, larangan menghubungi pihak resmi, penyamaran petugas/institusi,
+   * manipulasi rasa takut, dan tuntutan kepatuhan tanpa verifikasi.
+   * @returns {Object}
+   */
+  static #createSocialEngineeringRule() {
+    return {
+      id: 'social_engineering',
+      name: 'Manipulasi Psikologis dan Rekayasa Sosial',
+      category: 'Rekayasa Sosial',
+      severity: 'High',
+      weight: 26,
+      description:
+        'Pesan menggunakan taktik rekayasa sosial seperti ancaman hukum/penangkapan palsu, penyamaran sebagai petugas atau instansi resmi, instruksi merahasiakan komunikasi, larangan menghubungi bank resmi, atau tekanan psikologis agar korban patuh tanpa verifikasi.',
+      reason:
+        'Terdeteksi kombinasi manipulasi psikologis dan rekayasa sosial (ancaman hukum, penyamaran otoritas, isolasi komunikasi, atau tekanan kepatuhan tanpa verifikasi).',
+      recommendation:
+        'Tetap tenang dan jangan mengikuti arahan sepihak. Jangan merahasiakan situasi ini dari keluarga atau pihak berwenang, dan selalu hubungi bank atau instansi resmi melalui nomor layanan resmi mereka.',
+      match(sentences) {
+        const eligibleSentences = sentences.filter(
+          (sentence) => !ScamDetector.#isSafetyOrGuidanceSentence(sentence)
+        );
+        if (eligibleSentences.length === 0) {
+          return null;
+        }
+
+        const tacticsFound = new Set();
+        let evidenceSentence = null;
+        let hasUrgencyPressure = false;
+
+        for (const sentence of eligibleSentences) {
+          let matchedHere = false;
+
+          if (ScamDetector.#SE_LEGAL_THREAT_PATTERNS.some((re) => re.test(sentence))) {
+            tacticsFound.add('legal_threat');
+            matchedHere = true;
+          }
+          if (ScamDetector.#SE_SECRECY_PATTERNS.some((re) => re.test(sentence))) {
+            tacticsFound.add('secrecy');
+            matchedHere = true;
+          }
+          if (ScamDetector.#SE_FORBID_OFFICIAL_CONTACT_PATTERNS.some((re) => re.test(sentence))) {
+            tacticsFound.add('forbid_official_contact');
+            matchedHere = true;
+          }
+          if (
+            ScamDetector.#SE_IMPERSONATION_CLAIMS_PATTERN.test(sentence) &&
+            (ScamDetector.#SE_IMPERSONATION_CONTEXT_CUE_PATTERN.test(sentence) ||
+              eligibleSentences.length >= 2)
+          ) {
+            tacticsFound.add('impersonation');
+            matchedHere = true;
+          }
+          if (ScamDetector.#SE_FEAR_AND_OBEDIENCE_PATTERNS.some((re) => re.test(sentence))) {
+            tacticsFound.add('fear_or_obedience');
+            matchedHere = true;
+          }
+          if (ScamDetector.#SE_TIME_PRESSURE_PATTERN.test(sentence)) {
+            hasUrgencyPressure = true;
+          }
+
+          if (matchedHere && !evidenceSentence) {
+            evidenceSentence = sentence;
+          }
+        }
+
+        // Memastikan kata mendesak saja tidak memicu rule tanpa sinyal manipulasi sosial
+        if (tacticsFound.size >= 1) {
+          if (tacticsFound.has('impersonation') && tacticsFound.size === 1 && !hasUrgencyPressure) {
+            // Penyamaran otoritas tanpa tekanan/taktik lain tetap diperiksa bila ada konteks kasus/arahan
+            const hasDirectCaseOrDirective = eligibleSentences.some((s) =>
+              /\b(?:menangani\s+kasus|ikuti\s+arahan|rekening\s+anda|wajib|handle\s+your\s+case)\b/i.test(
+                s
+              )
+            );
+            return hasDirectCaseOrDirective ? evidenceSentence : null;
+          }
+          return evidenceSentence;
+        }
+
+        return null;
+      }
+    };
+  }
+
+  /**
+   * Mengenali pengumuman keselamatan darurat, edukasi kerahasiaan kredensial,
+   * atau saran resmi menghubungi bank agar tidak memicu false positive social_engineering.
+   * @param {string} sentence
+   * @returns {boolean}
+   */
+  static #isSafetyOrGuidanceSentence(sentence) {
+    if (ScamDetector.#DIRECT_SOLICITATION_OR_URL_PATTERN.test(sentence)) {
+      return false;
+    }
+
+    if (ScamDetector.#SE_SAFETY_OR_GUIDANCE_PATTERNS.some((re) => re.test(sentence))) {
+      return true;
+    }
+
+    const advisesOfficialContact = ScamDetector.#SE_OFFICIAL_CONTACT_ADVISORY_PATTERN.test(sentence);
+    const forbidsOfficialContact = ScamDetector.#SE_FORBID_OFFICIAL_CONTACT_PATTERNS.some((re) =>
+      re.test(sentence)
+    );
+    return advisesOfficialContact && !forbidsOfficialContact;
   }
 
   /**
