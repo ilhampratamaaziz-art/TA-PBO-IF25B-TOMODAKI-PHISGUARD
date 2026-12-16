@@ -509,3 +509,30 @@ select {
   max-width: 52ch;
   margin: 0 0 28px;
 }
+.hero-cta-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.hero-trust-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
+.hero-trust-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.hero-trust-item svg {
+  width: 16px;
+  height: 16px;
+  color: var(--color-electric);
+}
