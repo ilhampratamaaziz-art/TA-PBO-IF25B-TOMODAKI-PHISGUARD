@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8">
@@ -88,6 +88,12 @@
         <div class="stat-tile">
           <p class="stat-tile-label">Risiko Tinggi &amp; Sangat Tinggi</p>
           <div class="stat-tile-value" id="stat-high-risk">0</div>
+          <p class="stat-tile-sub" id="stat-risk-breakdown">
+            Low: <span id="stat-low-count">0</span> &middot;
+            Medium: <span id="stat-medium-count">0</span> &middot;
+            High: <span id="stat-high-count">0</span> &middot;
+            Critical: <span id="stat-critical-count">0</span>
+          </p>
         </div>
         <div class="stat-tile">
           <p class="stat-tile-label">Rata-rata Skor Risiko</p>
@@ -98,18 +104,21 @@
       <div class="history-controls">
         <div class="filter-group" role="group" aria-label="Filter kategori risiko">
           <button type="button" class="filter-btn active" data-filter="all">Semua</button>
+          <button type="button" class="filter-btn" data-filter="critical">Kritis</button>
           <button type="button" class="filter-btn" data-filter="high">Risiko Tinggi</button>
           <button type="button" class="filter-btn" data-filter="medium">Sedang</button>
           <button type="button" class="filter-btn" data-filter="low">Rendah</button>
         </div>
+
+        <button type="button" class="btn btn-ghost btn-sm is-hidden" id="reset-history-filters-btn">Reset Filter</button>
 
         <div class="search-box">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="8"/>
             <path d="m21 21-4.3-4.3"/>
           </svg>
-          <label for="history-search" class="sr-only">Cari pesan di riwayat</label>
-          <input type="search" id="history-search" class="search-input" placeholder="Cari isi pesan atau indikator...">
+          <label for="history-search" class="sr-only">Cari kategori, indikator, atau level risiko</label>
+          <input type="search" id="history-search" class="search-input" placeholder="Cari kategori, risiko, atau indikator...">
         </div>
       </div>
       <!-- Dark History Table -->
@@ -118,7 +127,7 @@
           <thead>
             <tr>
               <th scope="col" class="col-no">No.</th>
-              <th scope="col">Cuplikan Pesan</th>
+              <th scope="col">Ringkasan Analisis</th>
               <th scope="col">Skor Risiko</th>
               <th scope="col">Kategori</th>
               <th scope="col">Waktu</th>
@@ -196,6 +205,7 @@
 
   <script defer src="js/risk-calculator.js"></script>
   <script defer src="js/detector.js"></script>
+  <script defer src="js/detection-engine.js"></script>
   <script defer src="js/history.js"></script>
   <script defer src="js/app.js"></script>
 </body>

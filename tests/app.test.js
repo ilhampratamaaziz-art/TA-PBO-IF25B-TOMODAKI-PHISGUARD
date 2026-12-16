@@ -37,15 +37,26 @@ function createMockElement(tagName = 'div') {
     textContent: '',
     disabled: false,
     focused: false,
+    open: false,
+    parentNode: null,
     style: {},
     children,
     focus() {
       el.focused = true;
     },
+    showModal() {
+      el.open = true;
+    },
+    close() {
+      el.open = false;
+    },
     get firstChild() {
       return children[0] || null;
     },
     appendChild(child) {
+      if (child && typeof child === 'object') {
+        child.parentNode = el;
+      }
       children.push(child);
       return child;
     },
@@ -1054,6 +1065,435 @@ describe('PhishGuardApp (Application Layer)', () => {
       assert.equal(fakeDoc._elements.get('save-result-btn').disabled, true);
       assert.equal(app.saveLastResult().ok, false);
       assert.equal(history.getAll().length, 0);
+    });
+  });
+
+  describe('Integrasi Halaman History UI (TASK #9D)', () => {
+    function createFakeHistoryDocument() {
+      const ids = [
+        'stat-total',
+        'stat-high-risk',
+        'stat-avg-score',
+        'stat-low-count',
+        'stat-medium-count',
+        'stat-high-count',
+        'stat-critical-count',
+        'clear-all-history-btn',
+        'reset-history-filters-btn',
+        'history-search',
+        'history-table-wrap',
+        'history-tbody',
+        'history-empty',
+        'history-empty-title',
+        'history-empty-desc',
+        'detail-modal',
+        'detail-modal-body',
+        'detail-delete-btn',
+        'confirm-clear-modal',
+        'confirm-clear-btn',
+        'toast-container'
+      ];
+      const map = new Map();
+      for (const id of ids) {
+        map.set(id, createMockElement(id.endsWith('-modal') ? 'dialog' : 'div'));
+      }
+
+      const filterButtons = ['all', 'critical', 'high', 'medium', 'low'].map((key) => {
+        const btn = createMockElement('button');
+        btn.setAttribute('data-filter', key);
+        if (key === 'all') btn.classList.add('active');
+        return btn;
+      });
+      const closeButtons = ['detail-modal', 'confirm-clear-modal'].map((target) => {
+        const btn = createMockElement('button');
+        btn.setAttribute('data-close-modal', target);
+        return btn;
+      });
+      const badge = createMockElement('span');
+
+      return {
+        readyState: 'complete',
+        getElementById(id) {
+          return map.get(id) || null;
+        },
+        createElement(tag) {
+          return createMockElement(tag);
+        },
+        querySelectorAll(selector) {
+          if (selector === '[data-history-count]') return [badge];
+          if (selector === '.filter-btn[data-filter]') return filterButtons;
+          if (selector === '[data-close-modal]') return closeButtons;
+          return [];
+        },
+        _elements: map,
+        _badge: badge,
+        _filterButtons: filterButtons,
+        _closeButtons: closeButtons
+      };
+    }
+
+    function collectTextRecursive(node) {
+      if (!node) return '';
+      let out = typeof node.textContent === 'string' ? node.textContent : '';
+      if (Array.isArray(node.children)) {
+        for (const child of node.children) {
+          out += ' ' + collectTextRecursive(child);
+        }
+      }
+      return out.trim();
+    }
+
+    it('1 & 2. memuat script pada program/history.html sesuai urutan dan bootstrap tidak berjalan dua kali', () => {
+      const historyHtml = fs.readFileSync(
+        path.join(__dirname, '..', 'program', 'history.html'),
+        'utf8'
+      );
+      const scriptMatches = Array.from(
+        historyHtml.matchAll(/<script\b([^>]*)src=["']([^"']+)["'][^>]*><\/script>/gi)
+      );
+
+      assert.deepEqual(
+        scriptMatches.map((m) => m[2]),
+        [
+          'js/risk-calculator.js',
+          'js/detector.js',
+          'js/detection-engine.js',
+          'js/history.js',
+          'js/app.js'
+        ]
+      );
+      for (const match of scriptMatches) {
+        assert.match(match[1], /\bdefer\b/i, `Script ${match[2]} wajib menggunakan defer`);
+      }
+
+      // Simulasi bootstrap browser via vm di halaman history
+      const storage = createFakeStorage();
+      const fakeDoc = createFakeHistoryDocument();
+      const domListeners = [];
+      fakeDoc.readyState = 'loading';
+      fakeDoc.addEventListener = (type, fn) => {
+        if (type === 'DOMContentLoaded') domListeners.push(fn);
+      };
+
+      const windowMock = { localStorage: storage, document: fakeDoc };
+      const sandbox = {
+        window: windowMock,
+        globalThis: windowMock,
+        document: fakeDoc,
+        URL,
+        Set,
+        Map,
+        WeakMap,
+        Object,
+        Array,
+        String,
+        Number,
+        Boolean,
+        Math,
+        Date,
+        JSON,
+        Intl,
+        RegExp,
+        Error,
+        TypeError,
+        RangeError,
+        console,
+        setTimeout
+      };
+      vm.createContext(sandbox);
+
+      for (const f of ['risk-calculator.js', 'detector.js', 'detection-engine.js', 'history.js', 'app.js']) {
+        vm.runInContext(
+          fs.readFileSync(path.join(__dirname, '..', 'program', 'js', f), 'utf8'),
+          sandbox
+        );
+      }
+
+      assert.equal(domListeners.length, 1);
+      domListeners[0]();
+      const firstInstance = windowMock.phishGuardApp;
+      const secondInstance = windowMock.PhishGuardApp.bootstrap({ document: fakeDoc });
+
+      assert.equal(secondInstance, firstInstance);
+      assert.equal(fakeDoc._elements.get('history-search').getListenerCount('input'), 1);
+      assert.equal(fakeDoc._elements.get('history-tbody').getListenerCount('click'), 1);
+      assert.equal(fakeDoc._elements.get('clear-all-history-btn').getListenerCount('click'), 1);
+    });
+
+    it('3, 4 & 8. menampilkan empty state saat kosong, lalu merender tabel riwayat dan seluruh statistik 4 level risiko', () => {
+      const storage = createFakeStorage();
+      const history = new HistoryManager({ storage });
+      const fakeDoc = createFakeHistoryDocument();
+      const engine = new DetectionEngine();
+
+      const app = new PhishGuardApp({
+        detectionEngine: engine,
+        historyManager: history,
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      // Kondisi awal kosong
+      assert.equal(fakeDoc._elements.get('history-table-wrap').classList.contains('is-hidden'), true);
+      assert.equal(fakeDoc._elements.get('history-empty').classList.contains('is-hidden'), false);
+      assert.equal(fakeDoc._elements.get('clear-all-history-btn').disabled, true);
+      assert.equal(fakeDoc._elements.get('stat-total').textContent, '0');
+
+      // Simpan 4 level risiko berbeda (Low, Medium, High, Critical)
+      history.save(engine.analyze('Selamat pagi, silakan rapat pukul 09.00 WIB.')); // Low (0)
+      history.save(
+        engine.analyze('Paket Anda tertahan di bea cukai, bayar biaya tambahan agar tidak dikembalikan.')
+      ); // Medium (26)
+      history.save(
+        engine.analyze('Akun Anda akan diblokir! Kirim kode OTP 998877 kepada petugas kami.')
+      ); // High (77)
+      history.save(
+        engine.analyze('Akun Anda diblokir! Kirim OTP 849201 dan PIN 123456 ke http://paypa1-login.xyz/verify')
+      ); // Critical (100)
+
+      app.resetHistoryFilters();
+
+      assert.equal(fakeDoc._elements.get('history-table-wrap').classList.contains('is-hidden'), false);
+      assert.equal(fakeDoc._elements.get('history-empty').classList.contains('is-hidden'), true);
+      assert.equal(fakeDoc._elements.get('clear-all-history-btn').disabled, false);
+
+      const rows = fakeDoc._elements.get('history-tbody').children;
+      assert.equal(rows.length, 4);
+
+      // Pastikan pesan mentah atau OTP tidak pernah tampil pada tabel HTML
+      const renderedText = collectTextRecursive(fakeDoc._elements.get('history-tbody'));
+      assert.equal(renderedText.includes('998877'), false);
+      assert.equal(renderedText.includes('849201'), false);
+      assert.equal(renderedText.includes('123456'), false);
+
+      // Verifikasi statistik aktual (total, High+Critical, rata-rata, dan ke-4 level risiko)
+      assert.equal(fakeDoc._elements.get('stat-total').textContent, '4');
+      assert.equal(fakeDoc._elements.get('stat-high-risk').textContent, '2');
+      assert.equal(fakeDoc._elements.get('stat-low-count').textContent, '1');
+      assert.equal(fakeDoc._elements.get('stat-medium-count').textContent, '1');
+      assert.equal(fakeDoc._elements.get('stat-high-count').textContent, '1');
+      assert.equal(fakeDoc._elements.get('stat-critical-count').textContent, '1');
+      assert.equal(fakeDoc._badge.textContent, '4');
+    });
+
+    it('5, 6 & 7. menjalankan pencarian dan filter risiko secara bersamaan serta reset filter tanpa mengubah data asli', () => {
+      const storage = createFakeStorage();
+      const history = new HistoryManager({ storage });
+      const fakeDoc = createFakeHistoryDocument();
+      const engine = new DetectionEngine();
+
+      history.save(engine.analyze('Paket Anda tertahan di bea cukai, cek http://jne-kurir.xyz/login sekarang.')); // High (parcel + URL)
+      history.save(engine.analyze('Selamat! Anda menang hadiah uang tunai Rp25 juta, bayar admin ke rekening 1234567890.')); // Medium (fake_prize + money_transfer)
+      history.save(engine.analyze('Akun Anda diblokir! Kirim OTP dan PIN ke http://paypa1-login.xyz/verify sekarang.')); // Critical (OTP + URL)
+      history.save(engine.analyze('Informasi jadwal kuliah hari Senin.')); // Low
+
+      const app = new PhishGuardApp({
+        detectionEngine: engine,
+        historyManager: history,
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const tbody = fakeDoc._elements.get('history-tbody');
+      const searchInput = fakeDoc._elements.get('history-search');
+      const resetBtn = fakeDoc._elements.get('reset-history-filters-btn');
+      const getFilterBtn = (k) => fakeDoc._filterButtons.find((b) => b.getAttribute('data-filter') === k);
+
+      // Filter risiko Critical saja
+      getFilterBtn('critical').dispatchEvent({ type: 'click' });
+      assert.equal(tbody.children.length, 1);
+      assert.equal(resetBtn.classList.contains('is-hidden'), false);
+
+      // Filter High + pencarian kata kunci 'jne-kurir.xyz' bersamaan
+      getFilterBtn('high').dispatchEvent({ type: 'click' });
+      searchInput.value = 'jne-kurir.xyz';
+      searchInput.dispatchEvent({ type: 'input' });
+      assert.equal(tbody.children.length, 1);
+
+      // Pencarian tidak cocok memunculkan empty state khusus hasil filter
+      searchInput.value = 'kata_yang_tidak_ada_sama_sekali';
+      searchInput.dispatchEvent({ type: 'input' });
+      assert.equal(tbody.children.length, 0);
+      assert.equal(fakeDoc._elements.get('history-empty').classList.contains('is-hidden'), false);
+      assert.equal(fakeDoc._elements.get('history-empty-title').textContent, 'Tidak ada riwayat yang cocok');
+
+      // Reset filter mengembalikan seluruh 4 record tanpa merusak data HistoryManager
+      resetBtn.dispatchEvent({ type: 'click' });
+      assert.equal(searchInput.value, '');
+      assert.equal(tbody.children.length, 4);
+      assert.equal(history.getAll().length, 4);
+    });
+
+    it('9, 10, 11 & 12. membuka detail modal, menghapus satu record, konfirmasi hapus seluruh riwayat, dan memperbarui statistik', () => {
+      const storage = createFakeStorage();
+      const history = new HistoryManager({ storage });
+      const fakeDoc = createFakeHistoryDocument();
+      const engine = new DetectionEngine();
+
+      const recA = history.save(engine.analyze('Paket tertahan, kirim OTP ke http://jne-kurir.xyz/login'));
+      const recB = history.save(engine.analyze('Akun Anda segera diblokir hari ini.'));
+      history.save(engine.analyze('Rapat kampus dimulai pukul 08.00 WIB.'));
+
+      const app = new PhishGuardApp({
+        detectionEngine: engine,
+        historyManager: history,
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const tbody = fakeDoc._elements.get('history-tbody');
+      assert.equal(tbody.children.length, 3);
+
+      // 1. Buka detail melalui tombol Detail pada baris pertama
+      const firstRowActions = tbody.children[0].children[5];
+      const detailBtn = firstRowActions.children[0];
+      assert.equal(detailBtn.getAttribute('data-action'), 'detail');
+      const openedId = detailBtn.getAttribute('data-history-id');
+
+      tbody.dispatchEvent({ type: 'click', target: detailBtn });
+
+      const detailModal = fakeDoc._elements.get('detail-modal');
+      assert.equal(detailModal.open, true);
+      const modalText = collectTextRecursive(fakeDoc._elements.get('detail-modal-body'));
+      assert.ok(modalText.includes('Skor Risiko:'));
+      assert.equal(modalText.includes('Rapat kampus'), false);
+
+      // Tutup modal detail via tombol [data-close-modal="detail-modal"]
+      fakeDoc._closeButtons[0].dispatchEvent({ type: 'click' });
+      assert.equal(detailModal.open, false);
+
+      // 2. Hapus satu riwayat lewat tombol #detail-delete-btn setelah membuka detail recA
+      app.openHistoryDetail(recA.id);
+      assert.equal(detailModal.open, true);
+      fakeDoc._elements.get('detail-delete-btn').dispatchEvent({ type: 'click' });
+
+      assert.equal(detailModal.open, false);
+      assert.equal(history.getAll().length, 2);
+      assert.equal(tbody.children.length, 2);
+      assert.equal(fakeDoc._elements.get('stat-total').textContent, '2');
+      assert.equal(fakeDoc._badge.textContent, '2');
+
+      // 3. Hapus satu riwayat melalui tombol Hapus langsung pada baris tabel (delegasi #history-tbody)
+      const rowWithRecB = tbody.children.find(
+        (tr) => tr.children[5]?.children[1]?.getAttribute('data-history-id') === recB.id
+      );
+      assert.ok(rowWithRecB);
+      const rowDeleteBtn = rowWithRecB.children[5].children[1];
+      assert.equal(rowDeleteBtn.getAttribute('data-action'), 'delete');
+      tbody.dispatchEvent({ type: 'click', target: rowDeleteBtn });
+
+      assert.equal(history.getAll().length, 1);
+      assert.equal(tbody.children.length, 1);
+      assert.equal(fakeDoc._elements.get('stat-total').textContent, '1');
+      assert.equal(fakeDoc._badge.textContent, '1');
+
+      // 3. Hapus seluruh riwayat wajib konfirmasi terlebih dahulu
+      const confirmModal = fakeDoc._elements.get('confirm-clear-modal');
+      fakeDoc._elements.get('clear-all-history-btn').dispatchEvent({ type: 'click' });
+      assert.equal(confirmModal.open, true);
+      // Belum terhapus sebelum konfirmasi
+      assert.equal(history.getAll().length, 1);
+
+      // Batal tidak menghapus
+      fakeDoc._closeButtons[1].dispatchEvent({ type: 'click' });
+      assert.equal(confirmModal.open, false);
+      assert.equal(history.getAll().length, 1);
+
+      // Buka lagi dan konfirmasi hapus semua -> seluruh riwayat & statistik nol
+      fakeDoc._elements.get('clear-all-history-btn').dispatchEvent({ type: 'click' });
+      fakeDoc._elements.get('confirm-clear-btn').dispatchEvent({ type: 'click' });
+
+      assert.equal(confirmModal.open, false);
+      assert.equal(history.getAll().length, 0);
+      assert.equal(tbody.children.length, 0);
+      assert.equal(fakeDoc._elements.get('stat-total').textContent, '0');
+      assert.equal(fakeDoc._elements.get('stat-high-risk').textContent, '0');
+      assert.equal(fakeDoc._elements.get('stat-avg-score').textContent, '0');
+      assert.equal(fakeDoc._elements.get('clear-all-history-btn').disabled, true);
+      assert.equal(fakeDoc._badge.textContent, '');
+      assert.notEqual(openedId, '');
+    });
+
+    it('13, 14 & 15. menangani storage error, data lama tidak lengkap, dan melindungi konten dinamis dari DOM XSS', () => {
+      // 1. Storage JSON rusak tidak crash & tidak membocorkan stack trace
+      const corruptStorage = createFakeStorage();
+      corruptStorage.setItem(HistoryManager.DEFAULT_STORAGE_KEY, '{json-rusak[[');
+      const corruptHistory = new HistoryManager({ storage: corruptStorage });
+      const docCorrupt = createFakeHistoryDocument();
+
+      const appCorrupt = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: corruptHistory,
+        document: docCorrupt,
+        toastDurationMs: 0
+      });
+      appCorrupt.initialize();
+      assert.equal(docCorrupt._elements.get('history-empty').classList.contains('is-hidden'), false);
+      assert.equal(docCorrupt._elements.get('history-empty-title').textContent, 'Riwayat tidak dapat dimuat');
+
+      // 2. Data lama tidak lengkap + payload XSS di summary & indikator aman dirender via textContent
+      const legacyAndXssStorage = createFakeStorage();
+      legacyAndXssStorage.setItem(
+        HistoryManager.DEFAULT_STORAGE_KEY,
+        JSON.stringify([
+          {
+            id: 'legacy_incomplete_1',
+            score: 65,
+            timestamp: '2026-06-01T10:00:00.000Z'
+          },
+          {
+            id: 'xss_probe_1',
+            score: 88,
+            riskLevel: 'Critical',
+            category: 'Critical Risk',
+            categoryKey: 'critical',
+            summary: '<script>alert(1)</script> Terdeteksi ancaman',
+            indicators: [
+              {
+                id: 'otp_request',
+                name: '<img src=x onerror=alert(1)>',
+                category: 'Kredensial & Data Sensitif',
+                severity: 'Critical',
+                reason: 'Pesan berbahaya terdeteksi'
+              }
+            ],
+            timestamp: '2026-12-10T10:00:00.000Z'
+          }
+        ])
+      );
+
+      const docXss = createFakeHistoryDocument();
+      const appXss = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: legacyAndXssStorage }),
+        document: docXss,
+        toastDurationMs: 0
+      });
+      appXss.initialize();
+
+      const tbody = docXss._elements.get('history-tbody');
+      assert.equal(tbody.children.length, 2);
+
+      // Buka detail data lama tidak lengkap & record XSS -> tidak crash dan memakai textContent
+      const legacyOpen = appXss.openHistoryDetail('legacy_incomplete_1');
+      assert.equal(legacyOpen.ok, true);
+      const legacyModalText = collectTextRecursive(docXss._elements.get('detail-modal-body'));
+      assert.ok(legacyModalText.includes('Skor Risiko: 65 / 100 (High)'));
+
+      const xssOpen = appXss.openHistoryDetail('xss_probe_1');
+      assert.equal(xssOpen.ok, true);
+      const xssModalText = collectTextRecursive(docXss._elements.get('detail-modal-body'));
+      assert.ok(xssModalText.includes('<img src=x onerror=alert(1)>'));
+
+      // Verifikasi nol penggunaan innerHTML di app.js
+      const appSource = fs.readFileSync(
+        path.join(__dirname, '..', 'program', 'js', 'app.js'),
+        'utf8'
+      );
+      assert.equal(/\.innerHTML\s*=/.test(appSource), false);
     });
   });
 });

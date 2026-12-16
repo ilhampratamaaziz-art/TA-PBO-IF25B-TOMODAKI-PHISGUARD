@@ -91,6 +91,7 @@ class PhishGuardApp {
   #lastResult;
   #lastResultSaved;
   #lastError;
+  #activeDetailId;
   #historyFilter;
   #historyQuery;
 
@@ -144,6 +145,7 @@ class PhishGuardApp {
     this.#lastResult = null;
     this.#lastResultSaved = false;
     this.#lastError = null;
+    this.#activeDetailId = null;
     this.#historyFilter = 'all';
     this.#historyQuery = '';
 
@@ -922,6 +924,7 @@ class PhishGuardApp {
 
       this.#lastError = null;
       this.#lastResultSaved = false;
+      this.#activeDetailId = null;
       this.#updateSaveButtonUi();
       this.#syncHistoryViews();
       this.#showToast('Seluruh riwayat pemindaian berhasil dihapus.', 'info');
@@ -936,6 +939,135 @@ class PhishGuardApp {
       this.#showToast(safeErr.message, 'error');
       return { ok: false, cleared: false, error: safeErr };
     }
+  }
+
+  /**
+   * Membuka detail satu entri riwayat berdasarkan ID secara aman ke `#detail-modal`.
+   * Hanya menampilkan metadata aman yang tersimpan (tanpa pesan mentah).
+   * @param {string} id
+   * @returns {{ ok: boolean, record: Object|null, error: Object|null }}
+   */
+  openHistoryDetail(id) {
+    if (typeof id !== 'string' || !id.trim()) {
+      const err = { code: 'INVALID_ID', message: 'ID riwayat tidak valid.' };
+      this.#showToast(err.message, 'warning');
+      return { ok: false, record: null, error: err };
+    }
+
+    if (!this.#historyManager || typeof this.#historyManager.getById !== 'function') {
+      const err = {
+        code: 'HISTORY_UNAVAILABLE',
+        message: 'HistoryManager tidak tersedia untuk memuat detail riwayat.'
+      };
+      this.#lastError = { ...err };
+      this.#showToast(err.message, 'error');
+      return { ok: false, record: null, error: err };
+    }
+
+    const cleanId = id.trim();
+    try {
+      const record = this.#historyManager.getById(cleanId);
+      if (!record) {
+        const err = { code: 'NOT_FOUND', message: 'Data detail riwayat tidak ditemukan.' };
+        this.#showToast(err.message, 'warning');
+        return { ok: false, record: null, error: err };
+      }
+
+      const safeRecord = PhishGuardApp.#deepClonePlain(record);
+      this.#activeDetailId = safeRecord.id;
+      this.#renderDetailModal(safeRecord);
+      this.#openDialog(this.#getElement('detail-modal'));
+
+      return { ok: true, record: safeRecord, error: null };
+    } catch (err) {
+      const safeErr = PhishGuardApp.#buildSafeUserError(
+        err,
+        'HISTORY_READ_FAILED',
+        'Gagal memuat detail riwayat dari penyimpanan lokal.'
+      );
+      this.#lastError = { code: safeErr.code, message: safeErr.message };
+      this.#showToast(safeErr.message, 'error');
+      return { ok: false, record: null, error: safeErr };
+    }
+  }
+
+  /**
+   * Menghapus satu entri riwayat berdasarkan ID serta memperbarui tabel dan statistik.
+   * @param {string} id
+   * @returns {{ ok: boolean, deleted: boolean, error: Object|null }}
+   */
+  deleteHistoryItem(id) {
+    if (typeof id !== 'string' || !id.trim()) {
+      const err = { code: 'INVALID_ID', message: 'ID riwayat yang akan dihapus tidak valid.' };
+      this.#showToast(err.message, 'warning');
+      return { ok: false, deleted: false, error: err };
+    }
+
+    if (!this.#historyManager || typeof this.#historyManager.delete !== 'function') {
+      const err = {
+        code: 'HISTORY_UNAVAILABLE',
+        message: 'HistoryManager tidak tersedia untuk menghapus riwayat.'
+      };
+      this.#lastError = { ...err };
+      this.#showToast(err.message, 'error');
+      return { ok: false, deleted: false, error: err };
+    }
+
+    const cleanId = id.trim();
+    try {
+      const deleted = Boolean(this.#historyManager.delete(cleanId));
+      if (!deleted) {
+        const notFoundErr = {
+          code: 'NOT_FOUND',
+          message: 'Riwayat tidak ditemukan atau sudah dihapus.'
+        };
+        this.#showToast(notFoundErr.message, 'warning');
+        return { ok: false, deleted: false, error: notFoundErr };
+      }
+
+      if (this.#activeDetailId === cleanId) {
+        this.#activeDetailId = null;
+        this.#closeDialog(this.#getElement('detail-modal'));
+      }
+
+      this.#lastError = null;
+      this.#syncHistoryViews();
+      this.#showToast('Satu entri riwayat berhasil dihapus.', 'success');
+      return { ok: true, deleted: true, error: null };
+    } catch (err) {
+      const safeErr = PhishGuardApp.#buildSafeUserError(
+        err,
+        'HISTORY_DELETE_FAILED',
+        'Gagal menghapus entri riwayat dari penyimpanan lokal.'
+      );
+      this.#lastError = { code: safeErr.code, message: safeErr.message };
+      this.#showToast(safeErr.message, 'error');
+      return { ok: false, deleted: false, error: safeErr };
+    }
+  }
+
+  /**
+   * Mengatur ulang kata kunci pencarian dan filter tingkat risiko pada halaman riwayat.
+   */
+  resetHistoryFilters() {
+    this.#historyFilter = 'all';
+    this.#historyQuery = '';
+
+    const searchInput = this.#getElement('history-search');
+    if (searchInput) {
+      searchInput.value = '';
+    }
+
+    if (this.#document && typeof this.#document.querySelectorAll === 'function') {
+      const filterButtons = this.#document.querySelectorAll('.filter-btn[data-filter]');
+      for (const btn of filterButtons) {
+        if (!btn || !btn.classList) continue;
+        const val = btn.getAttribute ? btn.getAttribute('data-filter') : '';
+        btn.classList.toggle('active', val === 'all');
+      }
+    }
+
+    this.#syncHistoryViews();
   }
 
   /**
@@ -1351,17 +1483,252 @@ class PhishGuardApp {
           });
         }
       }
+
+      const closeModalButtons = this.#document.querySelectorAll('[data-close-modal]');
+      for (const closeBtn of closeModalButtons) {
+        if (closeBtn && typeof closeBtn.addEventListener === 'function') {
+          closeBtn.addEventListener('click', () => {
+            const modalId = closeBtn.getAttribute ? closeBtn.getAttribute('data-close-modal') : '';
+            if (modalId === 'detail-modal') {
+              this.#activeDetailId = null;
+            }
+            this.#closeDialog(this.#getElement(modalId));
+          });
+        }
+      }
+    }
+
+    const resetFiltersBtn = this.#getElement('reset-history-filters-btn');
+    if (resetFiltersBtn && typeof resetFiltersBtn.addEventListener === 'function') {
+      resetFiltersBtn.addEventListener('click', () => {
+        this.resetHistoryFilters();
+      });
+    }
+
+    const tbody = this.#getElement('history-tbody');
+    if (tbody && typeof tbody.addEventListener === 'function') {
+      tbody.addEventListener('click', (event) => {
+        const actionEl = PhishGuardApp.#findActionNode(event?.target, tbody);
+        if (!actionEl) return;
+
+        const action = actionEl.getAttribute ? actionEl.getAttribute('data-action') : '';
+        const historyId = actionEl.getAttribute ? actionEl.getAttribute('data-history-id') : '';
+        if (!historyId) return;
+
+        if (action === 'detail') {
+          this.openHistoryDetail(historyId);
+        } else if (action === 'delete') {
+          this.deleteHistoryItem(historyId);
+        }
+      });
+    }
+
+    const detailDeleteBtn = this.#getElement('detail-delete-btn');
+    if (detailDeleteBtn && typeof detailDeleteBtn.addEventListener === 'function') {
+      detailDeleteBtn.addEventListener('click', () => {
+        const targetId =
+          this.#activeDetailId ||
+          (detailDeleteBtn.getAttribute ? detailDeleteBtn.getAttribute('data-history-id') : '');
+        if (targetId) {
+          this.deleteHistoryItem(targetId);
+        }
+      });
+    }
+
+    const clearAllBtn = this.#getElement('clear-all-history-btn');
+    if (clearAllBtn && typeof clearAllBtn.addEventListener === 'function') {
+      clearAllBtn.addEventListener('click', () => {
+        const confirmModal = this.#getElement('confirm-clear-modal');
+        if (confirmModal) {
+          this.#openDialog(confirmModal);
+        }
+      });
     }
 
     const confirmClearBtn = this.#getElement('confirm-clear-btn');
     if (confirmClearBtn && typeof confirmClearBtn.addEventListener === 'function') {
       confirmClearBtn.addEventListener('click', () => {
         this.clearHistory();
-        const modal = this.#getElement('confirm-clear-modal');
-        if (modal && typeof modal.close === 'function') {
-          modal.close();
-        }
+        this.#closeDialog(this.#getElement('confirm-clear-modal'));
       });
+    }
+  }
+
+  /**
+   * Menemukan elemen ancestor terdekat (atau diri sendiri) yang memiliki atribut data-action.
+   * Berfungsi baik di browser maupun fake DOM tanpa ketergantungan method Element.closest().
+   * @param {Object|null} startNode
+   * @param {Object|null} boundaryNode
+   * @returns {Object|null}
+   */
+  static #findActionNode(startNode, boundaryNode) {
+    let current = startNode;
+    while (current && current !== boundaryNode) {
+      if (
+        typeof current.getAttribute === 'function' &&
+        current.getAttribute('data-action')
+      ) {
+        return current;
+      }
+      current = current.parentNode || null;
+    }
+    return null;
+  }
+
+  #openDialog(dialogEl) {
+    if (!dialogEl) return;
+    if (typeof dialogEl.showModal === 'function') {
+      if (!dialogEl.open) {
+        try {
+          dialogEl.showModal();
+        } catch {
+          dialogEl.open = true;
+        }
+      }
+    } else {
+      dialogEl.open = true;
+    }
+    if (dialogEl.classList) {
+      dialogEl.classList.add('is-open');
+    }
+  }
+
+  #closeDialog(dialogEl) {
+    if (!dialogEl) return;
+    if (typeof dialogEl.close === 'function') {
+      try {
+        if (dialogEl.open) {
+          dialogEl.close();
+        }
+      } catch {
+        dialogEl.open = false;
+      }
+    } else {
+      dialogEl.open = false;
+    }
+    if (dialogEl.classList) {
+      dialogEl.classList.remove('is-open');
+    }
+  }
+
+  static #formatHistoryTimestamp(rawTimestamp) {
+    if (typeof rawTimestamp !== 'string' || !rawTimestamp.trim()) {
+      return '-';
+    }
+    const ms = Date.parse(rawTimestamp);
+    if (Number.isNaN(ms)) {
+      return rawTimestamp.trim();
+    }
+    try {
+      return new Intl.DateTimeFormat('id-ID', {
+        dateStyle: 'medium',
+        timeStyle: 'short'
+      }).format(new Date(ms));
+    } catch {
+      return rawTimestamp.trim();
+    }
+  }
+
+  #renderDetailModal(record) {
+    const bodyEl = this.#getElement('detail-modal-body');
+    const deleteBtn = this.#getElement('detail-delete-btn');
+    if (deleteBtn && typeof deleteBtn.setAttribute === 'function') {
+      deleteBtn.setAttribute('data-history-id', record.id);
+    }
+
+    if (!bodyEl || !this.#document || typeof this.#document.createElement !== 'function') {
+      return;
+    }
+
+    this.#clearElementChildren(bodyEl);
+
+    const score = typeof record.score === 'number' && Number.isFinite(record.score) ? record.score : 0;
+    const riskLevel = record.riskLevel || (score >= 80 ? 'Critical' : score >= 55 ? 'High' : score >= 25 ? 'Medium' : 'Low');
+    const categoryKey = record.categoryKey || riskLevel.toLowerCase();
+    const indicators = Array.isArray(record.indicators) ? record.indicators : [];
+    const recommendations = Array.isArray(record.recommendations) ? record.recommendations : [];
+    const urls = Array.isArray(record.urls) ? record.urls : [];
+
+    // 1. Ringkasan metadata aman
+    const metaSection = this.#document.createElement('div');
+    metaSection.className = 'detail-modal-meta';
+
+    const badge = this.#document.createElement('span');
+    badge.className = `risk-badge risk-badge--${categoryKey}`;
+    badge.textContent = record.category || `${riskLevel} Risk`;
+    if (typeof badge.setAttribute === 'function') {
+      badge.setAttribute('data-risk', categoryKey);
+    }
+
+    const scoreLine = this.#document.createElement('p');
+    scoreLine.textContent = `Skor Risiko: ${score} / 100 (${riskLevel}) • Waktu: ${PhishGuardApp.#formatHistoryTimestamp(record.timestamp)}`;
+
+    const summaryLine = this.#document.createElement('p');
+    summaryLine.textContent = record.summary || 'Ringkasan analisis tidak tersedia pada catatan versi lama.';
+
+    metaSection.appendChild(badge);
+    metaSection.appendChild(scoreLine);
+    metaSection.appendChild(summaryLine);
+    bodyEl.appendChild(metaSection);
+
+    // 2. Indikator terdeteksi
+    const indHeading = this.#document.createElement('h3');
+    indHeading.textContent = `Indikator Terdeteksi (${indicators.length})`;
+    bodyEl.appendChild(indHeading);
+
+    if (indicators.length === 0) {
+      const emptyInd = this.#document.createElement('p');
+      emptyInd.textContent = 'Tidak ada indikator risiko yang tersimpan.';
+      bodyEl.appendChild(emptyInd);
+    } else {
+      const indList = this.#document.createElement('ul');
+      indList.className = 'detail-indicator-list';
+      for (const ind of indicators) {
+        const li = this.#document.createElement('li');
+        const label = ind.name || ind.id || 'Indikator';
+        const cat = ind.category ? ` [${ind.category}]` : '';
+        const sev = ind.severity ? ` (${ind.severity})` : '';
+        const reason = ind.reason ? ` — ${ind.reason}` : '';
+        li.textContent = `${label}${cat}${sev}${reason}`;
+        indList.appendChild(li);
+      }
+      bodyEl.appendChild(indList);
+    }
+
+    // 3. URL terdeteksi yang sudah disanitasi
+    if (urls.length > 0) {
+      const urlHeading = this.#document.createElement('h3');
+      urlHeading.textContent = `Informasi URL Tersanitasi (${urls.length})`;
+      bodyEl.appendChild(urlHeading);
+
+      const urlList = this.#document.createElement('ul');
+      urlList.className = 'detail-url-list';
+      for (const u of urls) {
+        const li = this.#document.createElement('li');
+        const flagLabels =
+          Array.isArray(u.flags) && u.flags.length > 0
+            ? ` [${u.flags.map((f) => f.label).filter(Boolean).join(', ')}]`
+            : '';
+        li.textContent = `${u.hostname || '-'} (${u.protocol || 'unknown'})${flagLabels}${u.note ? ` — ${u.note}` : ''}`;
+        urlList.appendChild(li);
+      }
+      bodyEl.appendChild(urlList);
+    }
+
+    // 4. Rekomendasi tindakan
+    if (recommendations.length > 0) {
+      const recHeading = this.#document.createElement('h3');
+      recHeading.textContent = 'Rekomendasi Tindakan';
+      bodyEl.appendChild(recHeading);
+
+      const recUl = this.#document.createElement('ul');
+      recUl.className = 'detail-recommendation-list';
+      for (const rec of recommendations) {
+        const li = this.#document.createElement('li');
+        li.textContent = rec;
+        recUl.appendChild(li);
+      }
+      bodyEl.appendChild(recUl);
     }
   }
 
@@ -1624,6 +1991,8 @@ class PhishGuardApp {
     if (!this.#document) return;
 
     const stats = this.getStatistics();
+    const riskCounts = stats.riskLevelCounts || { Low: 0, Medium: 0, High: 0, Critical: 0 };
+
     if (typeof this.#document.querySelectorAll === 'function') {
       const badges = this.#document.querySelectorAll('[data-history-count]');
       for (const badge of badges) {
@@ -1639,17 +2008,36 @@ class PhishGuardApp {
     const statTotal = this.#getElement('stat-total');
     const statHigh = this.#getElement('stat-high-risk');
     const statAvg = this.#getElement('stat-avg-score');
+    const statLowCount = this.#getElement('stat-low-count');
+    const statMediumCount = this.#getElement('stat-medium-count');
+    const statHighCount = this.#getElement('stat-high-count');
+    const statCriticalCount = this.#getElement('stat-critical-count');
+
     if (statTotal) statTotal.textContent = String(stats.totalScans);
     if (statHigh) statHigh.textContent = String(stats.highAndCriticalCount || 0);
     if (statAvg) statAvg.textContent = String(stats.averageScore);
+    if (statLowCount) statLowCount.textContent = String(riskCounts.Low || 0);
+    if (statMediumCount) statMediumCount.textContent = String(riskCounts.Medium || 0);
+    if (statHighCount) statHighCount.textContent = String(riskCounts.High || 0);
+    if (statCriticalCount) statCriticalCount.textContent = String(riskCounts.Critical || 0);
 
     const tbody = this.#getElement('history-tbody');
     const tableWrap = this.#getElement('history-table-wrap');
     const emptyState = this.#getElement('history-empty');
+    const emptyTitle = this.#getElement('history-empty-title');
+    const emptyDesc = this.#getElement('history-empty-desc');
     const clearAllBtn = this.#getElement('clear-all-history-btn');
+    const resetFiltersBtn = this.#getElement('reset-history-filters-btn');
 
     if (clearAllBtn) {
       clearAllBtn.disabled = stats.totalScans === 0;
+    }
+
+    const hasActiveFilter =
+      (this.#historyFilter && this.#historyFilter !== 'all') ||
+      (typeof this.#historyQuery === 'string' && this.#historyQuery.trim().length > 0);
+    if (resetFiltersBtn && resetFiltersBtn.classList) {
+      resetFiltersBtn.classList.toggle('is-hidden', !hasActiveFilter);
     }
 
     if (!tbody || typeof this.#document.createElement !== 'function') return;
@@ -1662,10 +2050,38 @@ class PhishGuardApp {
     }
     const records = this.getHistory(criteria);
 
+    // Deteksi kendala pembacaan localStorage (mis. storage unavailable atau JSON rusak) secara aman
+    const storageError =
+      this.#historyManager && typeof this.#historyManager.getLastError === 'function'
+        ? this.#historyManager.getLastError()
+        : null;
+    if (storageError) {
+      this.#lastError = {
+        code: storageError.code || 'STORAGE_READ_FAILED',
+        message: 'Penyimpanan lokal tidak tersedia atau data riwayat rusak.'
+      };
+    }
+
     this.#clearElementChildren(tbody);
     if (records.length === 0) {
       if (tableWrap && tableWrap.classList) tableWrap.classList.add('is-hidden');
       if (emptyState && emptyState.classList) emptyState.classList.remove('is-hidden');
+
+      if (emptyTitle && emptyDesc) {
+        if (storageError) {
+          emptyTitle.textContent = 'Riwayat tidak dapat dimuat';
+          emptyDesc.textContent =
+            'Terjadi kendala membaca penyimpanan lokal browser atau data riwayat rusak.';
+        } else if (hasActiveFilter && stats.totalScans > 0) {
+          emptyTitle.textContent = 'Tidak ada riwayat yang cocok';
+          emptyDesc.textContent =
+            'Coba ubah kata kunci pencarian atau tekan Reset Filter untuk menampilkan seluruh riwayat.';
+        } else {
+          emptyTitle.textContent = 'Belum ada riwayat pemeriksaan';
+          emptyDesc.textContent =
+            'Pesan yang Anda analisis tidak disimpan secara otomatis. Gunakan tombol "Simpan Hasil" di halaman Scanner untuk menyimpan hasil ke sini.';
+        }
+      }
       return;
     }
 
@@ -1674,19 +2090,89 @@ class PhishGuardApp {
 
     records.forEach((record, index) => {
       const tr = this.#document.createElement('tr');
-      const cells = [
-        String(index + 1),
-        record.summary || `${record.category} (${record.indicatorCount} indikator)`,
-        `${record.score} / 100`,
-        record.category,
-        record.timestamp,
-        record.riskLevel
-      ];
-      for (const textVal of cells) {
-        const td = this.#document.createElement('td');
-        td.textContent = textVal;
-        tr.appendChild(td);
+      const indicators = Array.isArray(record.indicators) ? record.indicators : [];
+      const indCount =
+        typeof record.indicatorCount === 'number' && Number.isFinite(record.indicatorCount)
+          ? record.indicatorCount
+          : indicators.length;
+      const scoreVal =
+        typeof record.score === 'number' && Number.isFinite(record.score) ? record.score : 0;
+      const riskLevel =
+        record.riskLevel ||
+        (scoreVal >= 80 ? 'Critical' : scoreVal >= 55 ? 'High' : scoreVal >= 25 ? 'Medium' : 'Low');
+      const categoryKey = record.categoryKey || riskLevel.toLowerCase();
+      const categoryLabel = record.category || `${riskLevel} Risk`;
+
+      // Kolom 1: Nomor urut
+      const tdNo = this.#document.createElement('td');
+      tdNo.textContent = String(index + 1);
+      tr.appendChild(tdNo);
+
+      // Kolom 2: Ringkasan analisis & kategori indikator aman (tanpa pesan asli)
+      const tdSummary = this.#document.createElement('td');
+      const summaryTitle = this.#document.createElement('div');
+      summaryTitle.className = 'history-summary-title';
+      summaryTitle.textContent =
+        record.summary || `Skor ${scoreVal}/100 (${riskLevel}) tanpa ringkasan tambahan.`;
+      const summaryMeta = this.#document.createElement('small');
+      summaryMeta.className = 'history-summary-meta';
+      const indCategories = Array.from(
+        new Set(indicators.map((i) => i.category).filter(Boolean))
+      ).join(', ');
+      summaryMeta.textContent = indCategories
+        ? `${indCategories} • ${indCount} indikator`
+        : `${indCount} indikator terdeteksi`;
+      tdSummary.appendChild(summaryTitle);
+      tdSummary.appendChild(summaryMeta);
+      tr.appendChild(tdSummary);
+
+      // Kolom 3: Skor risiko
+      const tdScore = this.#document.createElement('td');
+      tdScore.textContent = `${scoreVal} / 100`;
+      tr.appendChild(tdScore);
+
+      // Kolom 4: Kategori & level risiko
+      const tdCat = this.#document.createElement('td');
+      const badge = this.#document.createElement('span');
+      badge.className = `risk-badge risk-badge--${categoryKey}`;
+      if (typeof badge.setAttribute === 'function') {
+        badge.setAttribute('data-risk', categoryKey);
       }
+      badge.textContent = categoryLabel;
+      tdCat.appendChild(badge);
+      tr.appendChild(tdCat);
+
+      // Kolom 5: Waktu
+      const tdTime = this.#document.createElement('td');
+      tdTime.textContent = PhishGuardApp.#formatHistoryTimestamp(record.timestamp);
+      tr.appendChild(tdTime);
+
+      // Kolom 6: Tombol aksi (Detail & Hapus satuan)
+      const tdActions = this.#document.createElement('td');
+      tdActions.className = 'history-actions-cell';
+
+      const detailBtn = this.#document.createElement('button');
+      detailBtn.className = 'btn btn-secondary btn-sm history-detail-btn';
+      detailBtn.textContent = 'Detail';
+      if (typeof detailBtn.setAttribute === 'function') {
+        detailBtn.setAttribute('type', 'button');
+        detailBtn.setAttribute('data-action', 'detail');
+        detailBtn.setAttribute('data-history-id', record.id);
+      }
+
+      const deleteBtn = this.#document.createElement('button');
+      deleteBtn.className = 'btn btn-danger btn-sm history-delete-btn';
+      deleteBtn.textContent = 'Hapus';
+      if (typeof deleteBtn.setAttribute === 'function') {
+        deleteBtn.setAttribute('type', 'button');
+        deleteBtn.setAttribute('data-action', 'delete');
+        deleteBtn.setAttribute('data-history-id', record.id);
+      }
+
+      tdActions.appendChild(detailBtn);
+      tdActions.appendChild(deleteBtn);
+      tr.appendChild(tdActions);
+
       tbody.appendChild(tr);
     });
   }
