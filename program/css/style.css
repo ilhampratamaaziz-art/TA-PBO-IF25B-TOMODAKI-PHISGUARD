@@ -597,3 +597,24 @@ select {
   border-color: var(--color-electric);
   color: var(--color-text);
 }
+.demo-message-box {
+  position: relative;
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+
+.demo-scan-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--color-electric), transparent);
+  opacity: 0.8;
+  animation: scanSweep 3.8s var(--ease-in-out) infinite;
+  pointer-events: none;
+}
