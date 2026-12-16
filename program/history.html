@@ -144,3 +144,20 @@
       </section>
     </div>
   </main>
+  <!-- Detail Modal -->
+  <dialog class="pg-modal" id="detail-modal" aria-labelledby="detail-modal-title">
+    <div class="modal-header">
+      <h2 id="detail-modal-title">Detail Hasil Pemeriksaan</h2>
+      <button type="button" class="modal-close" data-close-modal="detail-modal" aria-label="Tutup modal">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body" id="detail-modal-body"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-danger btn-sm" id="detail-delete-btn">Hapus Riwayat Ini</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-close-modal="detail-modal">Tutup</button>
+    </div>
+  </dialog>
