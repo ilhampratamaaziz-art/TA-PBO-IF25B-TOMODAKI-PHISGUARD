@@ -31,7 +31,8 @@ describe('ScamDetector (Foundation — TASK #7A)', () => {
         'money_transfer',
         'social_engineering',
         'job_offer_scam',
-        'investment_scam'
+        'investment_scam',
+        'parcel_scam'
       ]);
       assert.deepEqual(new ScamDetector({ rules: [] }).getRegisteredRuleIds(), []);
     });
@@ -47,7 +48,8 @@ describe('ScamDetector (Foundation — TASK #7A)', () => {
         'money_transfer',
         'social_engineering',
         'job_offer_scam',
-        'investment_scam'
+        'investment_scam',
+        'parcel_scam'
       ]);
       assert.throws(() => new ScamDetector({ rules: 'bukan-array' }), TypeError);
       assert.throws(() => new ScamDetector({ rules: [null] }), TypeError);
@@ -1401,5 +1403,232 @@ describe('ScamDetector — Investment Scam Detection (TASK #7F)', () => {
       scoreBreakdown: calc.breakdown
     });
     assert.equal(ScanResult.fromJSON(scanResult.toJSON()).score, ind.weight);
+  });
+});
+
+describe('ScamDetector — Parcel & Delivery Scam Detection (TASK #7G)', () => {
+  it('1. mendeteksi paket tertahan disertai permintaan biaya tambahan atau bea cukai', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Paket Anda tertahan di bea cukai karena kendala pengiriman, harap segera membayar biaya tambahan Rp150.000.',
+      'Pengiriman paket gagal dikirim dan tertahan di gudang, konfirmasi biaya pengiriman ulang sekarang.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'parcel_scam'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('2. mendeteksi permintaan pembayaran biaya administrasi palsu terkait paket', () => {
+    const detector = new ScamDetector();
+    const msg = 'Harap melunasi biaya administrasi pelepasan paket Anda agar pengiriman dilanjutkan.';
+
+    const res = detector.execute(msg);
+    assert.equal(res.some((i) => i.id === 'parcel_scam'), true);
+  });
+
+  it('3. mendeteksi tautan pelacakan mencurigakan disertai permintaan tindakan', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Klik tautan pelacakan berikut untuk konfirmasi alamat pengiriman paket Anda.',
+      'Buka resi paket dan lacak pengiriman Anda melalui http://cek-resi-paket.xyz/resi.apk'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'parcel_scam'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('4. mendeteksi permintaan OTP, PIN, kata sandi, atau informasi kartu berkedok pengiriman', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Harap kirimkan kode OTP dan PIN Anda kepada kurir untuk konfirmasi penerima paket.',
+      'Masukkan nomor kartu dan kata sandi akun pada formulir resi pengiriman paket berikut.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'parcel_scam'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('5. mendeteksi penyamaran sebagai kurir atau perusahaan ekspedisi dengan ajakan berisiko', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Saya kurir resmi JNE, paket Anda tertahan di gudang sehingga wajib bayar biaya tambahan hari ini.',
+      'Kami dari pihak ekspedisi resmi menginformasikan paket ditahan dan harus klik link konfirmasi.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'parcel_scam'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('6. mendeteksi ancaman paket dikembalikan jika pengguna tidak segera membayar', () => {
+    const detector = new ScamDetector();
+    const msg =
+      'Paket Anda akan dikembalikan ke pengirim dalam 24 jam jika tidak segera membayar biaya pengiriman ulang.';
+
+    const res = detector.execute(msg);
+    assert.equal(res.some((i) => i.id === 'parcel_scam'), true);
+  });
+
+  it('7. mendeteksi permintaan transfer ke rekening pribadi untuk melepaskan paket', () => {
+    const detector = new ScamDetector();
+    const msg =
+      'Segera transfer Rp200.000 ke rekening pribadi kurir untuk melepaskan paket tertahan Anda.';
+
+    const res = detector.execute(msg);
+    assert.equal(res.some((i) => i.id === 'parcel_scam'), true);
+  });
+
+  it('8. mendeteksi penipuan pengiriman paket dalam bahasa Inggris sederhana', () => {
+    const detector = new ScamDetector();
+    const englishCases = [
+      'Your parcel is held at customs. Pay the customs fee now or your package will be returned to sender unless you pay.',
+      'Delivery failed: click the tracking link below to confirm your card details and OTP.'
+    ];
+
+    for (const msg of englishCases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'parcel_scam'), true, `Gagal EN: "${msg}"`);
+    }
+  });
+
+  it('9. mendeteksi pesan penipuan paket multi-kalimat secara kontekstual', () => {
+    const detector = new ScamDetector();
+    const multiSentence =
+      'Informasi pengiriman dari kurir ekspedisi terkait nomor resi Anda.\nPaket saat ini tertahan di gudang dan akan dikembalikan ke pengirim hari ini jika tidak konfirmasi rekening pribadi.';
+
+    const res = detector.execute(multiSentence);
+    assert.equal(res.some((i) => i.id === 'parcel_scam'), true);
+  });
+
+  it('10. mencegah false positive pada informasi pengiriman normal yang sah', () => {
+    const detector = new ScamDetector();
+    const normalDeliveryMessages = [
+      'Paket Anda sedang dalam proses pengiriman.',
+      'Silakan periksa status paket melalui situs resmi ekspedisi.',
+      'Kurir akan menghubungi Anda sebelum paket diantar.',
+      'Nomor resi dapat digunakan untuk melacak pengiriman.',
+      'Pembayaran ongkir telah berhasil.',
+      'Your package is scheduled for delivery tomorrow.'
+    ];
+
+    for (const msg of normalDeliveryMessages) {
+      assert.deepEqual(
+        detector.execute(msg),
+        [],
+        `Informasi pengiriman sah seharusnya tidak memicu indikator: "${msg}"`
+      );
+    }
+  });
+
+  it('11. mencegah false positive pada pesan peringatan edukasi keamanan', () => {
+    const detector = new ScamDetector();
+    const educationalMessages = [
+      'Waspadai pesan palsu yang mengatasnamakan kurir.',
+      'Do not share your OTP with anyone claiming to be a courier.',
+      'Tips keamanan: jangan klik link mencurigakan berkedok resi paket.'
+    ];
+
+    for (const msg of educationalMessages) {
+      assert.deepEqual(
+        detector.execute(msg),
+        [],
+        `Peringatan edukasi seharusnya tidak memicu indikator: "${msg}"`
+      );
+    }
+  });
+
+  it('12. memastikan seluruh rule TASK #7A–#7F tetap berfungsi tanpa regresi', () => {
+    const detector = new ScamDetector();
+
+    assert.deepEqual(
+      detector.execute('Akun Anda akan segera diblokir.').map((i) => i.id),
+      ['account_threat']
+    );
+    assert.deepEqual(
+      detector
+        .execute('Selamat! Nomor HP Anda terpilih sebagai pemenang undian berhadiah uang tunai.')
+        .map((i) => i.id),
+      ['fake_prize']
+    );
+    assert.deepEqual(
+      detector
+        .execute('Segera transfer biaya administrasi Rp150.000 ke rekening 1234567890 agar pencairan dana diproses.')
+        .map((i) => i.id),
+      ['money_transfer']
+    );
+    assert.deepEqual(
+      detector
+        .execute('Jangan menghubungi pihak bank dan rahasiakan transaksi ini dari siapa pun, surat penangkapan akan diterbitkan jika tidak patuh.')
+        .map((i) => i.id),
+      ['social_engineering']
+    );
+    assert.deepEqual(
+      detector
+        .execute('Lowongan kerja langsung diterima tanpa wawancara dengan gaji Rp6 juta per hari!')
+        .map((i) => i.id),
+      ['job_offer_scam']
+    );
+    assert.deepEqual(
+      detector
+        .execute('Ikuti investasi tanpa risiko dengan keuntungan pasti 30% per minggu.')
+        .map((i) => i.id),
+      ['investment_scam']
+    );
+  });
+
+  it('13. memvalidasi struktur lengkap indikator parcel_scam serta integrasi RiskCalculator & ScanResult', () => {
+    const detector = new ScamDetector();
+    const message =
+      'Paket Anda tertahan di gudang dan akan dikembalikan ke pengirim jika tidak membayar biaya tambahan sekarang.';
+    const indicators = detector.execute(message);
+
+    assert.equal(indicators.length, 1);
+    const ind = indicators[0];
+
+    const requiredKeys = [
+      'id',
+      'name',
+      'category',
+      'detector',
+      'severity',
+      'weight',
+      'description',
+      'reason',
+      'evidence',
+      'recommendation'
+    ];
+    for (const key of requiredKeys) {
+      assert.ok(Object.prototype.hasOwnProperty.call(ind, key), `Field "${key}" wajib ada`);
+    }
+
+    assert.equal(ind.id, 'parcel_scam');
+    assert.equal(ind.name, 'Penipuan Pengiriman Paket');
+    assert.equal(ind.category, 'Penipuan Ekspedisi');
+    assert.equal(ind.detector, 'ScamDetector');
+    assert.equal(ind.severity, 'High');
+    assert.equal(ind.weight, 26);
+
+    const calc = new RiskCalculator().calculate(indicators);
+    assert.equal(calc.score, 26);
+    assert.equal(calc.riskLevel, 'Medium');
+
+    const scanResult = new ScanResult({
+      message,
+      score: calc.score,
+      category: calc.category,
+      categoryKey: calc.categoryKey,
+      summary: calc.summary,
+      indicators,
+      recommendations: indicators.map((i) => i.recommendation),
+      scoreBreakdown: calc.breakdown
+    });
+    assert.equal(ScanResult.fromJSON(scanResult.toJSON()).score, 26);
   });
 });

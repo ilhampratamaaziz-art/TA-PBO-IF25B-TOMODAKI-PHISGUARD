@@ -1616,6 +1616,7 @@ class URLDetector extends BaseDetector {
  * - Social Engineering Detection (social_engineering)
  * - Job Offer Scam Detection (job_offer_scam)
  * - Investment Scam Detection (investment_scam)
+ * - Parcel & Delivery Scam Detection (parcel_scam)
  */
 class ScamDetector extends BaseDetector {
   static #DESCRIPTIVE_SCAM_EDUCATION_PATTERNS = [
@@ -1784,6 +1785,31 @@ class ScamDetector extends BaseDetector {
   static #INVESTMENT_SCAM_CUE_PATTERN =
     /\b(?:keuntungan\s+pasti|dijamin\s+(?:untung|kembali)|tanpa\s+risiko|rekening\s+pribadi|segera\s+setor\s+dana|bonus\s+referral|risk[\s-]*free|guaranteed\s+returns?)\b/i;
 
+  static #PARCEL_EDUCATIONAL_OR_OFFICIAL_PATTERNS = [
+    /\b(?:waspadai|waspada|hindari|hati-hati|cara\s+mengenali|edukasi|tips)\b[\s\S]{0,45}\b(?:kurir|paket|ekspedisi|resi|pengiriman|delivery|parcel)\b/i,
+    /\b(?:do\s+not|don't|never)\s+(?:share|give|send)\b[\s\S]{0,45}\b(?:courier|delivery|parcel|package)\b/i,
+    /\b(?:paket\s+anda\s+sedang\s+dalam\s+proses\s+pengiriman|kurir\s+akan\s+menghubungi\s+anda\s+sebelum\s+paket\s+diantar|nomor\s+resi\s+dapat\s+digunakan\s+untuk\s+melacak\s+pengiriman|pembayaran\s+ongkir\s+(?:telah|sudah)\s+(?:berhasil|selesai|lunas))\b/i,
+    /\b(?:periksa|cek|lacak)\s+(?:status\s+)?(?:paket|pengiriman)\s+(?:melalui|lewat|di)\s+situs\s+resmi\s+(?:ekspedisi|kurir)\b/i,
+    /\b(?:your\s+(?:package|parcel)\s+(?:is\s+scheduled\s+for\s+delivery|has\s+been\s+delivered)|track\s+your\s+parcel\s+on\s+our\s+official\s+(?:courier\s+)?website)\b/i
+  ];
+
+  static #PARCEL_SCAM_PATTERNS = [
+    /\b(?:paket|kiriman|pengiriman|parcel|package)\b[\s\S]{0,50}\b(?:tertahan|ditahan|gagal\s+dikirim|gagal\s+diantar|terkendala\s+bea\s+cukai|held\s+at\s+customs|delivery\s+failed|failed\s+to\s+deliver)\b[\s\S]{0,55}\b(?:biaya|bayar|transfer|pajak|bea\s+cukai|administrasi|konfirmasi|verifikasi|klik|tautan|link|otp|pin|password|rekening|dikembalikan|pay|fee|verify|click|update|returned)\b/i,
+    /\b(?:paket|kiriman|parcel|package)\b[\s\S]{0,50}\b(?:biaya\s+(?:tambahan|pajak|bea\s+cukai|administrasi|admin|pengiriman\s+ulang|pelepasan)|pajak\s+bea\s+cukai|(?:customs|redelivery|additional|admin(?:istration)?|release)\s+fee)\b|\b(?:biaya\s+(?:tambahan|pajak|bea\s+cukai|administrasi|pengiriman\s+ulang)|(?:customs|redelivery|release)\s+fee)\b[\s\S]{0,45}\b(?:paket|kiriman|pengiriman|kurir|ekspedisi|parcel|package)\b/i,
+    /\b(?:klik|buka|akses|konfirmasi\s+di|verifikasi\s+di|lacak\s+(?:paket|pengiriman)\s+(?:anda\s+)?(?:di|melalui|lewat|via|ke)|click|open|track\s+(?:your\s+)?(?:parcel|package)\s+(?:at|via|through))\b[\s\S]{0,60}(?:https?:\/\/|www\.|\.apk\b|tautan\s+(?:pelacakan|berikut|di\s+bawah)|link\s+(?:pelacakan|resi|berikut|di\s+bawah)|tracking\s+link)/i,
+    /\b(?:tautan\s+pelacakan|link\s+pelacakan|tracking\s+link|resi\s+paket)\b[\s\S]{0,45}\b(?:klik|buka|konfirmasi|verifikasi|perbarui|update|unduh|download|install|isi|click|open|confirm)\b/i,
+    /\b(?:kirim(?:kan)?|masukkan|berikan|sebutkan|isi|send|enter|provide|confirm)\b[\s\S]{0,45}\b(?:pin|otp|kode\s+otp|password|kata\s+sandi|nomor\s+kartu|card\s+details|cvv)\b[\s\S]{0,45}\b(?:paket|kiriman|kurir|ekspedisi|pengiriman|resi|parcel|package|delivery)\b|\b(?:paket|kiriman|kurir|ekspedisi|pengiriman|resi|parcel|package|delivery)\b[\s\S]{0,45}\b(?:kirim(?:kan)?|masukkan|berikan|isi|send|enter|confirm)\b[\s\S]{0,35}\b(?:pin|otp|kode\s+otp|password|kata\s+sandi|nomor\s+kartu|card\s+details|cvv)\b/i,
+    /\b(?:(?:saya|kami)\s+(?:dari\s+)?(?:pihak\s+)?)?(?:kurir|petugas\s+(?:ekspedisi|kurir|pos)|pihak\s+(?:ekspedisi|jne|j&t|sicepat|anteraja|pos\s+indonesia))\b[\s\S]{0,55}\b(?:paket\s+(?:anda\s+)?(?:tertahan|ditahan|gagal)|bayar\s+biaya|transfer\s+(?:ke\s+)?rekening|kirim\s+(?:otp|pin)|klik\s+(?:link|tautan)|unduh\s+[\w.-]*\.apk)\b/i,
+    /\b(?:paket|kiriman|parcel|package)\b[\s\S]{0,50}\b(?:akan\s+)?(?:dikembalikan|retur|hangus|dimusnahkan|returned(?:\s+to\s+sender)?)\b[\s\S]{0,45}\b(?:jika\s+tidak\s+(?:segera\s+)?(?:membayar|bayar|transfer|konfirmasi)|agar\s+tidak|unless\s+you\s+pay)\b/i,
+    /\b(?:transfer|kirim(?:kan)?|send)\b[\s\S]{0,45}\b(?:rekening\s+pribadi|personal\s+(?:bank\s+)?account|e-?wallet\s+pribadi)\b[\s\S]{0,45}\b(?:melepaskan\s+paket|paket\s+tertahan|biaya\s+paket|release\s+(?:your\s+)?(?:parcel|package))\b/i
+  ];
+
+  static #PARCEL_CONTEXT_CUE_PATTERN =
+    /\b(?:paket|kiriman|kurir|ekspedisi|resi|pengiriman|bea\s+cukai|parcel|package|courier|delivery)\b/i;
+
+  static #PARCEL_SCAM_CUE_PATTERN =
+    /\b(?:tertahan|ditahan|biaya\s+(?:tambahan|bea\s+cukai|administrasi)|rekening\s+pribadi|dikembalikan\s+(?:jika|ke\s+pengirim)|klik\s+(?:tautan|link)|kirim\s+(?:otp|pin)|held\s+at\s+customs|customs\s+fee|tracking\s+link|returned\s+to\s+sender)\b/i;
+
   #rules;
 
   /**
@@ -1819,7 +1845,8 @@ class ScamDetector extends BaseDetector {
       ScamDetector.#createMoneyTransferRule(),
       ScamDetector.#createSocialEngineeringRule(),
       ScamDetector.#createJobOfferScamRule(),
-      ScamDetector.#createInvestmentScamRule()
+      ScamDetector.#createInvestmentScamRule(),
+      ScamDetector.#createParcelScamRule()
     ];
   }
 
@@ -2252,6 +2279,66 @@ class ScamDetector extends BaseDetector {
     return ScamDetector.#INVESTMENT_EDUCATIONAL_OR_DISCLAIMER_PATTERNS.some((re) =>
       re.test(sentence)
     );
+  }
+
+  /**
+   * Rule deteksi penipuan berkedok pengiriman paket dan jasa ekspedisi (ID & EN).
+   * @returns {Object}
+   */
+  static #createParcelScamRule() {
+    return {
+      id: 'parcel_scam',
+      name: 'Penipuan Pengiriman Paket',
+      category: 'Penipuan Ekspedisi',
+      severity: 'High',
+      weight: 26,
+      description:
+        'Pesan mengatasnamakan kurir atau ekspedisi yang mengklaim paket tertahan/gagal dikirim untuk meminta biaya tambahan palsu, transfer ke rekening pribadi, pembukaan tautan pelacakan mencurigakan, atau kode OTP/PIN.',
+      reason:
+        'Terdeteksi pola penipuan pengiriman paket (paket tertahan dengan tuntutan biaya/ancaman retur, tautan pelacakan mencurigakan, atau permintaan data/transfer berkedok kurir).',
+      recommendation:
+        'Periksa nomor resi dan status pengiriman hanya melalui aplikasi atau situs resmi jasa ekspedisi. Jangan mentransfer biaya ke rekening pribadi atau membagikan OTP/PIN kepada pihak yang mengaku kurir.',
+      match(sentences) {
+        const eligibleSentences = sentences.filter(
+          (sentence) => !ScamDetector.#isBenignParcelOrEducationSentence(sentence)
+        );
+        if (eligibleSentences.length === 0) {
+          return null;
+        }
+
+        for (const sentence of eligibleSentences) {
+          if (ScamDetector.#PARCEL_SCAM_PATTERNS.some((pattern) => pattern.test(sentence))) {
+            return sentence;
+          }
+        }
+
+        if (eligibleSentences.length >= 2) {
+          const parcelSentence = eligibleSentences.find((s) =>
+            ScamDetector.#PARCEL_CONTEXT_CUE_PATTERN.test(s)
+          );
+          const scamCueSentence = eligibleSentences.find(
+            (s) => s !== parcelSentence && ScamDetector.#PARCEL_SCAM_CUE_PATTERN.test(s)
+          );
+          if (parcelSentence && scamCueSentence) {
+            return scamCueSentence;
+          }
+        }
+
+        return null;
+      }
+    };
+  }
+
+  /**
+   * Mengenali notifikasi pengiriman normal atau edukasi anti-penipuan kurir/paket.
+   * @param {string} sentence
+   * @returns {boolean}
+   */
+  static #isBenignParcelOrEducationSentence(sentence) {
+    if (ScamDetector.#DIRECT_SOLICITATION_OR_URL_PATTERN.test(sentence)) {
+      return false;
+    }
+    return ScamDetector.#PARCEL_EDUCATIONAL_OR_OFFICIAL_PATTERNS.some((re) => re.test(sentence));
   }
 
   /**
