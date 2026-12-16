@@ -283,6 +283,36 @@ class ScanResult {
  */
 class RiskCalculator {
   static #FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+  static #THREAT_DIMENSIONS = new Map([
+    // Dimensi 1: Pencurian kredensial & data sensitif (OTPDetector)
+    ['otp_request', 'dimension:credential'],
+    ['credential_request', 'dimension:credential'],
+    ['personal_info_request', 'dimension:credential'],
+
+    // Dimensi 2: Indikasi tautan & domain mencurigakan (URLDetector)
+    ['url_brand_lookalike', 'dimension:url'],
+    ['url_ip_address', 'dimension:url'],
+    ['url_homograph', 'dimension:url'],
+    ['url_suspicious_pattern', 'dimension:url'],
+    ['url_excessive_subdomains', 'dimension:url'],
+    ['url_shortener', 'dimension:url'],
+    ['url_http_only', 'dimension:url'],
+
+    // Dimensi 3: Rekayasa sosial, ancaman, & umpan penipuan (ScamDetector + alias lama)
+    ['account_threat', 'dimension:social_scam'],
+    ['fake_prize', 'dimension:social_scam'],
+    ['money_transfer', 'dimension:social_scam'],
+    ['social_engineering', 'dimension:social_scam'],
+    ['job_offer_scam', 'dimension:social_scam'],
+    ['investment_scam', 'dimension:social_scam'],
+    ['parcel_scam', 'dimension:social_scam'],
+    ['scam_job_offer', 'dimension:social_scam'],
+    ['scam_investment', 'dimension:social_scam'],
+    ['scam_parcel', 'dimension:social_scam'],
+
+    // Dimensi 4: Berkas / lampiran berbahaya
+    ['malicious_attachment', 'dimension:attachment']
+  ]);
 
   #weights;
   #overlapGroups;
@@ -293,23 +323,28 @@ class RiskCalculator {
    */
   constructor(customWeights = {}) {
     this.#weights = {
-      // Kredensial & data sensitif
+      // Kredensial & data sensitif (OTPDetector)
       otp_request: 45,
       credential_request: 42,
       personal_info_request: 26,
 
-      // Pola penipuan sosial (social engineering)
+      // Pola penipuan sosial (ScamDetector + alias kompatibilitas mundur)
       malicious_attachment: 34,
       money_transfer: 28,
       account_threat: 26,
+      social_engineering: 26,
+      investment_scam: 26,
+      parcel_scam: 26,
       fake_prize: 24,
-      scam_job_offer: 24,
+      job_offer_scam: 24,
+      // Alias historis untuk kompatibilitas mundur
       scam_investment: 26,
+      scam_job_offer: 24,
       scam_parcel: 24,
       impersonation: 20,
       urgency_pressure: 18,
 
-      // Karakteristik URL (indikasi lokal tanpa klaim berbahaya mutlak)
+      // Karakteristik URL (URLDetector — indikasi lokal tanpa klaim berbahaya mutlak)
       url_brand_lookalike: 34,
       url_ip_address: 28,
       url_homograph: 28,
@@ -328,7 +363,7 @@ class RiskCalculator {
       }
     }
 
-    // Grup overlap mencegah penghitungan ganda berlebihan saat indikator sejenis muncul bersamaan
+    // Grup overlap mencegah penghitungan ganda berlebihan saat indikator semakna muncul bersamaan
     this.#overlapGroups = {
       credential_group: {
         ids: ['otp_request', 'credential_request', 'personal_info_request'],
@@ -349,9 +384,24 @@ class RiskCalculator {
         maxContribution: 52
       },
       lure_group: {
-        ids: ['money_transfer', 'fake_prize', 'scam_investment', 'scam_job_offer', 'scam_parcel'],
-        multipliers: [1.0, 0.6, 0.5, 0.4, 0.4],
+        ids: [
+          'money_transfer',
+          'fake_prize',
+          'investment_scam',
+          'job_offer_scam',
+          'parcel_scam',
+          'scam_investment',
+          'scam_job_offer',
+          'scam_parcel'
+        ],
+        // Peringkat ke-1..ke-8 saat anggota grup aktif bersamaan (diurutkan bobot tertinggi dulu)
+        multipliers: [1.0, 0.6, 0.5, 0.4, 0.4, 0.1, 0.1, 0.1],
         maxContribution: 48
+      },
+      social_pressure_group: {
+        ids: ['social_engineering', 'account_threat'],
+        multipliers: [1.0, 0.6],
+        maxContribution: 44
       }
     };
 
@@ -378,6 +428,22 @@ class RiskCalculator {
    */
   getCategories() {
     return this.#categories.map((category) => ({ ...category }));
+  }
+
+  /**
+   * Mengembalikan salinan konfigurasi grup overlap beserta daftar ID dan multiplier (Encapsulation).
+   * @returns {Object<string, { ids: Array<string>, multipliers: Array<number>, maxContribution: number }>}
+   */
+  getOverlapGroups() {
+    const copy = {};
+    for (const [groupName, group] of Object.entries(this.#overlapGroups)) {
+      copy[groupName] = {
+        ids: [...group.ids],
+        multipliers: [...group.multipliers],
+        maxContribution: group.maxContribution
+      };
+    }
+    return copy;
   }
 
   /**
@@ -571,20 +637,20 @@ class RiskCalculator {
     const scoreBeforeSynergy = totalScore;
     const overlapReduction = Math.max(0, totalBaseWeight - scoreBeforeSynergy);
 
-    // 3. Bonus sinergi lintas kategori risiko
-    const distinctCategories = new Set(
+    // 3. Bonus sinergi lintas dimensi ancaman berbeda (bukan sekadar variasi sub-kategori scam yang sama)
+    const distinctThreatDimensions = new Set(
       uniqueIndicators
-        .map((ind) => (typeof ind.category === 'string' ? ind.category.trim() : ''))
+        .map((ind) => RiskCalculator.#resolveThreatDimension(ind))
         .filter(Boolean)
     );
 
     let synergyBonus = 0;
-    if (distinctCategories.size >= 4) {
+    if (distinctThreatDimensions.size >= 4) {
       synergyBonus = 12;
-    } else if (distinctCategories.size === 3) {
+    } else if (distinctThreatDimensions.size === 3) {
       synergyBonus = 8;
     } else if (
-      distinctCategories.size === 2 &&
+      distinctThreatDimensions.size === 2 &&
       uniqueIndicators.some((i) => i.id === 'otp_request' || i.id === 'credential_request')
     ) {
       synergyBonus = 6;
@@ -594,10 +660,10 @@ class RiskCalculator {
       totalScore += synergyBonus;
       breakdown.push({
         id: 'multi_indicator_synergy',
-        label: `Kombinasi ${distinctCategories.size} kategori risiko berbeda`,
+        label: `Kombinasi ${distinctThreatDimensions.size} dimensi ancaman berbeda`,
         baseWeight: synergyBonus,
         appliedWeight: synergyBonus,
-        note: 'Penguat risiko lintas kategori'
+        note: 'Penguat risiko lintas dimensi ancaman'
       });
     }
 
@@ -627,6 +693,27 @@ class RiskCalculator {
       totalBaseWeight,
       overlapReduction
     };
+  }
+
+  /**
+   * Memetakan indikator ke dimensi ancaman yang sebenarnya (credential, url, social_scam, attachment)
+   * agar variasi sub-kategori dalam satu jenis ancaman tidak menggandakan bonus sinergi.
+   * Indikator kustom/historis tetap memakai kategori ter-normalisasi sebagai dimensi fallback.
+   * @param {Object} indicator
+   * @returns {string}
+   */
+  static #resolveThreatDimension(indicator) {
+    if (indicator && typeof indicator.id === 'string') {
+      const mapped = RiskCalculator.#THREAT_DIMENSIONS.get(indicator.id);
+      if (mapped) {
+        return mapped;
+      }
+    }
+    const rawCategory =
+      indicator && typeof indicator.category === 'string'
+        ? indicator.category.trim().toLowerCase()
+        : '';
+    return rawCategory ? `custom:${rawCategory}` : '';
   }
 
   /**
