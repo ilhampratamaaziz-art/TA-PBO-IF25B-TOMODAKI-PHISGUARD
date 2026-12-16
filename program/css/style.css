@@ -113,3 +113,21 @@ html {
   -moz-osx-font-smoothing: grayscale;
   background-color: var(--color-bg);
 }
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--color-text);
+  background-color: var(--color-bg);
+  background-image: radial-gradient(
+    ellipse 80% 45% at 50% -10%,
+    rgba(37, 99, 235, 0.14),
+    transparent 65%
+  );
+  background-repeat: no-repeat;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
