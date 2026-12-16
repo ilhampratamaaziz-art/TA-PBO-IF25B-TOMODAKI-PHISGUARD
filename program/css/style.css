@@ -359,3 +359,17 @@ select {
   height: 17px;
   flex-shrink: 0;
 }
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--color-primary) 0%, #1D8CF8 100%);
+  color: var(--color-text);
+  border-color: rgba(0, 184, 255, 0.35);
+  box-shadow: 0 2px 14px rgba(37, 99, 235, 0.32);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #2F6DF6 0%, var(--color-electric) 100%);
+    box-shadow: 0 4px 20px rgba(0, 184, 255, 0.34);
+  }
+}
