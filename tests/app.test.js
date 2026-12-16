@@ -1132,6 +1132,15 @@ describe('PhishGuardApp (Application Layer)', () => {
       };
     }
 
+    function clickElement(el) {
+      el.dispatchEvent({
+        type: 'click',
+        preventDefault() {},
+        target: el,
+        currentTarget: el
+      });
+    }
+
     function collectTextRecursive(node) {
       if (!node) return '';
       let out = typeof node.textContent === 'string' ? node.textContent : '';
@@ -1489,6 +1498,415 @@ describe('PhishGuardApp (Application Layer)', () => {
       assert.ok(xssModalText.includes('<img src=x onerror=alert(1)>'));
 
       // Verifikasi nol penggunaan innerHTML di app.js
+      const appSource = fs.readFileSync(
+        path.join(__dirname, '..', 'program', 'js', 'app.js'),
+        'utf8'
+      );
+      assert.equal(/\.innerHTML\s*=/.test(appSource), false);
+    });
+  });
+
+  describe('Integrasi Halaman Dashboard UI (TASK #9E)', () => {
+    function createFakeDashboardDocument({ initialActiveClass = 'is-active' } = {}) {
+      const ids = [
+        'nav-toggle',
+        'nav-links',
+        'demo-source',
+        'demo-message-text',
+        'demo-score-num',
+        'demo-score-caption',
+        'demo-risk-badge',
+        'demo-tags',
+        'toast-container'
+      ];
+      const map = new Map();
+      for (const id of ids) {
+        const tag = id.includes('toggle') ? 'button' : 'div';
+        map.set(id, createMockElement(tag));
+      }
+      map.get('demo-risk-badge').classList.add('risk-badge');
+
+      const demoTabs = ['otp', 'prize', 'education'].map((preset, index) => {
+        const btn = createMockElement('button');
+        btn.classList.add('demo-tab');
+        if (index === 0 && initialActiveClass) {
+          btn.classList.add(initialActiveClass);
+        }
+        btn.setAttribute('data-demo-preset', preset);
+        btn.setAttribute('aria-selected', index === 0 ? 'true' : 'false');
+        return btn;
+      });
+      const badge = createMockElement('span');
+
+      return {
+        readyState: 'complete',
+        getElementById(id) {
+          return map.get(id) || null;
+        },
+        createElement(tag) {
+          return createMockElement(tag);
+        },
+        querySelectorAll(selector) {
+          if (selector === '[data-history-count]') return [badge];
+          if (selector === '.demo-tab[data-demo-preset]') return demoTabs;
+          return [];
+        },
+        _elements: map,
+        _demoTabs: demoTabs,
+        _badge: badge
+      };
+    }
+
+    function clickElement(el) {
+      el.dispatchEvent({
+        type: 'click',
+        preventDefault() {},
+        target: el,
+        currentTarget: el
+      });
+    }
+
+    function collectTextRecursive(node) {
+      if (!node) return '';
+      let out = typeof node.textContent === 'string' ? node.textContent : '';
+      if (Array.isArray(node.children)) {
+        for (const child of node.children) {
+          out += ' ' + collectTextRecursive(child);
+        }
+      }
+      return out.trim();
+    }
+
+    it('1, 2 & 11. memuat script program/index.html sesuai urutan, bootstrap satu kali, dan navigasi halaman valid', () => {
+      const indexHtml = fs.readFileSync(
+        path.join(__dirname, '..', 'program', 'index.html'),
+        'utf8'
+      );
+
+      // Verifikasi urutan 5 script dengan defer
+      const scriptMatches = Array.from(
+        indexHtml.matchAll(/<script\b([^>]*)src=["']([^"']+)["'][^>]*><\/script>/gi)
+      );
+      assert.deepEqual(
+        scriptMatches.map((m) => m[2]),
+        [
+          'js/risk-calculator.js',
+          'js/detector.js',
+          'js/detection-engine.js',
+          'js/history.js',
+          'js/app.js'
+        ]
+      );
+      for (const match of scriptMatches) {
+        assert.match(match[1], /\bdefer\b/i, `Script ${match[2]} wajib menggunakan defer`);
+      }
+
+      // Verifikasi tautan navigasi halaman & tombol mobile tersedia di index.html
+      assert.match(indexHtml, /href=["']index\.html["']/i);
+      assert.match(indexHtml, /href=["']scanner\.html["']/i);
+      assert.match(indexHtml, /href=["']history\.html["']/i);
+      assert.match(indexHtml, /id=["']nav-toggle["']/i);
+      assert.match(indexHtml, /id=["']nav-links["']/i);
+
+      // Verifikasi bootstrap browser via vm hanya berjalan satu kali
+      const storage = createFakeStorage();
+      const fakeDoc = createFakeDashboardDocument();
+      const domListeners = [];
+      fakeDoc.readyState = 'loading';
+      fakeDoc.addEventListener = (type, fn) => {
+        if (type === 'DOMContentLoaded') domListeners.push(fn);
+      };
+
+      const windowMock = { localStorage: storage, document: fakeDoc };
+      const sandbox = {
+        window: windowMock,
+        globalThis: windowMock,
+        document: fakeDoc,
+        URL,
+        Set,
+        Map,
+        WeakMap,
+        Object,
+        Array,
+        String,
+        Number,
+        Boolean,
+        Math,
+        Date,
+        JSON,
+        Intl,
+        RegExp,
+        Error,
+        TypeError,
+        RangeError,
+        console,
+        setTimeout
+      };
+      vm.createContext(sandbox);
+
+      for (const f of ['risk-calculator.js', 'detector.js', 'detection-engine.js', 'history.js', 'app.js']) {
+        vm.runInContext(
+          fs.readFileSync(path.join(__dirname, '..', 'program', 'js', f), 'utf8'),
+          sandbox
+        );
+      }
+
+      assert.equal(domListeners.length, 1);
+      domListeners[0]();
+      const firstInstance = windowMock.phishGuardApp;
+      const secondInstance = windowMock.PhishGuardApp.bootstrap({ document: fakeDoc });
+
+      assert.equal(secondInstance, firstInstance);
+      assert.equal(fakeDoc._elements.get('nav-toggle').getListenerCount('click'), 1);
+      for (const tab of fakeDoc._demoTabs) {
+        assert.equal(tab.getListenerCount('click'), 1);
+      }
+
+      // Verifikasi toggle menu mobile berfungsi normal dan tidak ganda
+      clickElement(fakeDoc._elements.get('nav-toggle'));
+      assert.equal(fakeDoc._elements.get('nav-links').classList.contains('is-open'), true);
+      clickElement(fakeDoc._elements.get('nav-toggle'));
+      assert.equal(fakeDoc._elements.get('nav-links').classList.contains('is-open'), false);
+    });
+
+    it('3, 4, 5, 6, 7, 8 & 9. menguji seluruh tab & preset demo dengan DetectionEngine nyata tanpa false threat pada pesan aman', () => {
+      const storage = createFakeStorage();
+      const history = new HistoryManager({ storage });
+      const engine = new DetectionEngine();
+      const fakeDoc = createFakeDashboardDocument();
+
+      const app = new PhishGuardApp({
+        detectionEngine: engine,
+        historyManager: history,
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      // Inisialisasi default memuat preset pertama ('otp') menggunakan engine nyata
+      const expectedOtp = engine.analyzeDetailed(PhishGuardApp.DEFAULT_SAMPLE_MESSAGES.otp).result;
+      assert.equal(
+        fakeDoc._elements.get('demo-message-text').textContent,
+        PhishGuardApp.DEFAULT_SAMPLE_MESSAGES.otp
+      );
+      assert.equal(fakeDoc._elements.get('demo-score-num').textContent, String(expectedOtp.score));
+      assert.equal(
+        fakeDoc._elements.get('demo-risk-badge').getAttribute('data-risk'),
+        expectedOtp.categoryKey
+      );
+      assert.equal(
+        fakeDoc._elements.get('demo-risk-badge').classList.contains(`risk-badge--${expectedOtp.categoryKey}`),
+        true
+      );
+      assert.ok(fakeDoc._elements.get('demo-tags').children.length >= expectedOtp.indicators.length);
+
+      // Pindah ke tab 'prize' lewat event klik DOM
+      clickElement(fakeDoc._demoTabs[1]);
+      const expectedPrize = engine.analyzeDetailed(PhishGuardApp.DEFAULT_SAMPLE_MESSAGES.prize).result;
+      assert.equal(fakeDoc._demoTabs[0].classList.contains('is-active'), false);
+      assert.equal(fakeDoc._demoTabs[1].classList.contains('is-active'), true);
+      assert.equal(fakeDoc._demoTabs[1].getAttribute('aria-selected'), 'true');
+      assert.equal(
+        fakeDoc._elements.get('demo-message-text').textContent,
+        PhishGuardApp.DEFAULT_SAMPLE_MESSAGES.prize
+      );
+      assert.equal(fakeDoc._elements.get('demo-score-num').textContent, String(expectedPrize.score));
+      assert.equal(fakeDoc._elements.get('demo-risk-badge').textContent, expectedPrize.category);
+      assert.ok(
+        fakeDoc._elements.get('demo-score-caption').textContent.includes(expectedPrize.summary)
+      );
+      assert.ok(collectTextRecursive(fakeDoc._elements.get('demo-tags')).length > 0);
+
+      // Uji preset 'threat' melalui API dashboard
+      const threatOutcome = app.runDashboardDemo('threat');
+      const expectedThreat = engine.analyzeDetailed(PhishGuardApp.DEFAULT_SAMPLE_MESSAGES.threat).result;
+      assert.equal(threatOutcome.ok, true);
+      assert.equal(threatOutcome.snapshot.score, expectedThreat.score);
+      assert.equal(fakeDoc._elements.get('demo-score-num').textContent, String(expectedThreat.score));
+
+      // Pindah ke tab 'education' -> tidak memicu ancaman palsu
+      clickElement(fakeDoc._demoTabs[2]);
+      const expectedEdu = engine.analyzeDetailed(PhishGuardApp.DEFAULT_SAMPLE_MESSAGES.education).result;
+      assert.equal(expectedEdu.categoryKey, 'low');
+      assert.equal(fakeDoc._elements.get('demo-score-num').textContent, String(expectedEdu.score));
+      assert.equal(fakeDoc._elements.get('demo-risk-badge').getAttribute('data-risk'), 'low');
+      const eduTagsText = collectTextRecursive(fakeDoc._elements.get('demo-tags'));
+      assert.ok(eduTagsText.includes('Aman'));
+
+      // Uji preset 'normal' -> skor Low & 0 indikator
+      const normalOutcome = app.runDashboardDemo('normal');
+      const expectedNormal = engine.analyzeDetailed(PhishGuardApp.DEFAULT_SAMPLE_MESSAGES.normal).result;
+      assert.equal(normalOutcome.ok, true);
+      assert.equal(normalOutcome.snapshot.indicatorCount, 0);
+      assert.equal(expectedNormal.categoryKey, 'low');
+      assert.equal(fakeDoc._elements.get('demo-risk-badge').getAttribute('data-risk'), 'low');
+      assert.ok(collectTextRecursive(fakeDoc._elements.get('demo-tags')).includes('Aman'));
+    });
+
+    it('10. menangani error dan ketidaksediaan DetectionEngine pada demo dashboard tanpa crash', () => {
+      // 1. Engine null / tidak tersedia
+      const docUnavailable = createFakeDashboardDocument({ initialActiveClass: 'active' });
+      const appNoEngine = new PhishGuardApp({
+        detectionEngine: null,
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: docUnavailable,
+        toastDurationMs: 0
+      });
+      appNoEngine.initialize();
+
+      assert.equal(docUnavailable._elements.get('demo-score-num').textContent, '--');
+      assert.equal(docUnavailable._elements.get('demo-risk-badge').getAttribute('data-risk'), 'error');
+      assert.equal(
+        docUnavailable._elements.get('demo-risk-badge').classList.contains('risk-badge--error'),
+        true
+      );
+      assert.ok(collectTextRecursive(docUnavailable._elements.get('demo-tags')).length > 0);
+
+      // 2. Engine melempar exception internal atau status failed -> stack trace / secret tidak bocor
+      const faultyEngine = {
+        analyzeDetailed() {
+          throw new Error('secret internal token leak details');
+        }
+      };
+      const docError = createFakeDashboardDocument();
+      const appError = new PhishGuardApp({
+        detectionEngine: faultyEngine,
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: docError,
+        toastDurationMs: 0
+      });
+      appError.initialize();
+
+      const res = appError.runDashboardDemo('prize');
+      assert.equal(res.ok, false);
+      assert.equal(res.status, 'failed');
+      assert.equal(docError._elements.get('demo-score-num').textContent, '--');
+      assert.equal(
+        docError._elements.get('demo-score-caption').textContent.includes('secret'),
+        false
+      );
+
+      // Preset invalid mengembalikan invalid_preset dengan aman
+      const invalidRes = appError.runDashboardDemo('tidak-ada');
+      assert.equal(invalidRes.ok, false);
+      assert.equal(invalidRes.status, 'invalid_preset');
+    });
+
+    it('12 & 13. membaca statistik aktual HistoryManager, tidak menyimpan demo otomatis, dan menghindari analisis duplikat', () => {
+      const storage = createFakeStorage();
+      const history = new HistoryManager({ storage });
+      const realEngine = new DetectionEngine();
+
+      // Simpan satu record manual terlebih dahulu (simulasi dari halaman Scanner)
+      const preScan = realEngine.analyzeDetailed(PhishGuardApp.DEFAULT_SAMPLE_MESSAGES.otp).result;
+      history.save(preScan);
+
+      let engineCalls = 0;
+      const spyEngine = {
+        analyzeDetailed(msg) {
+          engineCalls += 1;
+          return realEngine.analyzeDetailed(msg);
+        }
+      };
+
+      const fakeDoc = createFakeDashboardDocument();
+      const app = new PhishGuardApp({
+        detectionEngine: spyEngine,
+        historyManager: history,
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      // Badge menampilkan statistik riwayat aktual (1, bukan 0 atau dummy)
+      assert.equal(fakeDoc._badge.textContent, '1');
+      // Initialize menjalankan demo preset aktif ('otp') tepat 1 kali
+      assert.equal(engineCalls, 1);
+
+      // Mengklik tab aktif ('otp') lagi tidak memanggil engine berulang
+      clickElement(fakeDoc._demoTabs[0]);
+      assert.equal(engineCalls, 1);
+
+      // Berpindah ke 'prize' memanggil engine sekali lagi (total 2)
+      clickElement(fakeDoc._demoTabs[1]);
+      assert.equal(engineCalls, 2);
+
+      // Kembali ke 'otp' memakai cache (engineCalls tetap 2!) dan UI tetap kembali ke OTP
+      clickElement(fakeDoc._demoTabs[0]);
+      assert.equal(engineCalls, 2);
+      assert.equal(
+        fakeDoc._elements.get('demo-message-text').textContent,
+        PhishGuardApp.DEFAULT_SAMPLE_MESSAGES.otp
+      );
+
+      // Demo tidak menambah riwayat dan tidak mengisi lastResult scanner
+      assert.equal(history.getAll().length, 1);
+      assert.equal(app.getLastResult(), null);
+
+      // Simulasi simpan manual baru melalui scan (autoSave: false) + saveLastResult memperbarui statistik badge
+      const scanOutcome = app.scan(PhishGuardApp.DEFAULT_SAMPLE_MESSAGES.prize, { autoSave: false });
+      assert.equal(scanOutcome.ok, true);
+      assert.equal(history.getAll().length, 1);
+      assert.equal(fakeDoc._badge.textContent, '1');
+
+      const saved = app.saveLastResult();
+      assert.equal(saved.ok, true);
+      assert.equal(history.getAll().length, 2);
+      assert.equal(fakeDoc._badge.textContent, '2');
+    });
+
+    it('14. melindungi dashboard demo dari DOM XSS dan mencegah kebocoran evidence sensitif', () => {
+      const xssEngine = {
+        analyzeDetailed() {
+          return {
+            status: 'success',
+            ok: true,
+            result: {
+              score: 85,
+              category: 'Critical',
+              categoryKey: 'critical',
+              summary: '<img src=x onerror=alert(1)> Bahaya tinggi',
+              indicators: [
+                {
+                  id: 'otp_request',
+                  name: '<script>alert("xss")</script>',
+                  category: 'Kredensial & Data Sensitif',
+                  severity: 'Critical',
+                  weight: 30,
+                  evidence: 'RAHASIA_KODE_OTP_998877'
+                }
+              ],
+              recommendations: ['Jangan bagikan kode verifikasi']
+            }
+          };
+        }
+      };
+
+      const history = new HistoryManager({ storage: createFakeStorage() });
+      const fakeDoc = createFakeDashboardDocument();
+      const app = new PhishGuardApp({
+        detectionEngine: xssEngine,
+        historyManager: history,
+        document: fakeDoc,
+        sampleMessages: {
+          otp: '<script>alert("msg")</script> Masukkan OTP 998877'
+        },
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const tagsText = collectTextRecursive(fakeDoc._elements.get('demo-tags'));
+      const captionText = fakeDoc._elements.get('demo-score-caption').textContent;
+
+      // Payload script disimpan sebagai literal textContent dan bukan HTML aktif
+      assert.equal(fakeDoc._elements.get('demo-message-text').textContent.includes('<script>'), true);
+      assert.ok(tagsText.includes('<script>alert("xss")</script>'));
+      // Evidence sensitif tidak ditampilkan di tag maupun caption, dan tidak tersimpan ke history
+      assert.equal(tagsText.includes('RAHASIA_KODE_OTP_998877'), false);
+      assert.equal(captionText.includes('RAHASIA_KODE_OTP_998877'), false);
+      assert.equal(history.getAll().length, 0);
+
+      // Pastikan tidak ada penggunaan innerHTML di app.js
       const appSource = fs.readFileSync(
         path.join(__dirname, '..', 'program', 'js', 'app.js'),
         'utf8'

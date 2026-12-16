@@ -94,6 +94,9 @@ class PhishGuardApp {
   #activeDetailId;
   #historyFilter;
   #historyQuery;
+  #activeDemoPreset;
+  #demoCache;
+  #demoTabsBound;
 
   /**
    * @param {Object} [options={}]
@@ -148,6 +151,9 @@ class PhishGuardApp {
     this.#activeDetailId = null;
     this.#historyFilter = 'all';
     this.#historyQuery = '';
+    this.#activeDemoPreset = null;
+    this.#demoCache = new Map();
+    this.#demoTabsBound = false;
 
     // Resolusi document opsional tanpa crash di Node.js
     if (Object.prototype.hasOwnProperty.call(opts, 'document')) {
@@ -313,6 +319,7 @@ class PhishGuardApp {
 
     if (this.#document) {
       this.#bindDomEventsOnce();
+      this.#initDashboardDemo();
       this.#syncHistoryViews();
       this.#updateSaveButtonUi();
     }
@@ -1071,6 +1078,138 @@ class PhishGuardApp {
   }
 
   /**
+   * Mengembalikan daftar preset simulasi dashboard beserta metadata sumbernya.
+   * @returns {Array<{ key: string, sourceLabel: string, message: string }>}
+   */
+  getDemoPresets() {
+    const presets = [];
+    const sourceObj =
+      PhishGuardApp.DEFAULT_SAMPLE_MESSAGES &&
+      typeof PhishGuardApp.DEFAULT_SAMPLE_MESSAGES === 'object'
+        ? PhishGuardApp.DEFAULT_SAMPLE_MESSAGES
+        : {};
+
+    const keys = new Set(Object.keys(sourceObj));
+    if (this.#sampleMessages instanceof Map) {
+      for (const k of this.#sampleMessages.keys()) {
+        keys.add(k);
+      }
+    } else if (this.#sampleMessages && typeof this.#sampleMessages === 'object') {
+      for (const k of Object.keys(this.#sampleMessages)) {
+        keys.add(k);
+      }
+    }
+
+    for (const key of keys) {
+      const text = this.#resolveDemoMessage(key);
+      if (text) {
+        presets.push({
+          key,
+          sourceLabel: this.#getDemoSourceLabel(key),
+          message: text
+        });
+      }
+    }
+
+    return presets;
+  }
+
+  /**
+   * Menjalankan analisis simulasi interaktif dashboard untuk preset tertentu.
+   * Hasil demo tidak memengaruhi #lastResult scanner dan tidak disimpan ke HistoryManager.
+   * @param {string} presetKey
+   * @param {{ force?: boolean }} [options]
+   * @returns {{
+   *   ok: boolean,
+   *   status: string,
+   *   preset: string,
+   *   sourceLabel: string,
+   *   message: string,
+   *   cached: boolean,
+   *   snapshot: Object | null,
+   *   errorMessage: string | null
+   * }}
+   */
+  runDashboardDemo(presetKey, options = {}) {
+    const key = typeof presetKey === 'string' ? presetKey.trim().toLowerCase() : '';
+    const message = this.#resolveDemoMessage(key);
+    const sourceLabel = this.#getDemoSourceLabel(key);
+
+    if (!key || !message) {
+      return {
+        ok: false,
+        status: 'invalid_preset',
+        preset: key,
+        sourceLabel,
+        message: '',
+        cached: false,
+        snapshot: null,
+        errorMessage: 'Preset simulasi tidak valid.'
+      };
+    }
+
+    const force = Boolean(options && options.force);
+    const cached = this.#demoCache.get(key);
+    if (!force && cached && cached.message === message) {
+      const wasActive = this.#activeDemoPreset === key;
+      this.#activeDemoPreset = key;
+
+      if (!wasActive) {
+        this.#renderDashboardDemo({
+          presetKey: key,
+          sourceLabel,
+          message,
+          ok: true,
+          snapshot: cached.snapshot,
+          errorMessage: null
+        });
+      }
+
+      return this.#cloneDemoOutcome({
+        ok: true,
+        status: cached.status,
+        preset: key,
+        sourceLabel,
+        message,
+        cached: true,
+        snapshot: cached.snapshot,
+        errorMessage: null
+      });
+    }
+
+    const evaluation = this.#evaluateDemoMessage(message);
+    this.#activeDemoPreset = key;
+
+    if (evaluation.ok && evaluation.snapshot) {
+      this.#demoCache.set(key, {
+        status: evaluation.status,
+        message,
+        snapshot: evaluation.snapshot
+      });
+    }
+
+    this.#renderDashboardDemo({
+      presetKey: key,
+      sourceLabel,
+      message,
+      ok: evaluation.ok,
+      snapshot: evaluation.snapshot,
+      errorMessage: evaluation.errorMessage
+    });
+
+    return this.#cloneDemoOutcome({
+      ok: evaluation.ok,
+      status: evaluation.status,
+      preset: key,
+      sourceLabel,
+      message,
+      cached: false,
+      snapshot: evaluation.snapshot,
+      errorMessage: evaluation.errorMessage
+    });
+  }
+
+  /**
    * Mengembalikan salinan defensif status aplikasi saat ini.
    * Mutasi objek hasil tidak memengaruhi state internal aplikasi.
    * @returns {{
@@ -1552,6 +1691,548 @@ class PhishGuardApp {
         this.#closeDialog(this.#getElement('confirm-clear-modal'));
       });
     }
+
+    if (!this.#demoTabsBound) {
+      this.#demoTabsBound = true;
+      const demoTabs = this.#queryDashboardTabs();
+      for (const tab of demoTabs) {
+        if (tab && typeof tab.addEventListener === 'function') {
+          tab.addEventListener('click', () => {
+            const preset =
+              typeof tab.getAttribute === 'function'
+                ? tab.getAttribute('data-demo-preset')
+                : tab.dataset?.demoPreset;
+            if (preset) {
+              this.runDashboardDemo(preset);
+            }
+          });
+        }
+      }
+    }
+  }
+
+  /**
+   * Menginisialisasi simulasi demo dashboard jika elemen halaman tersedia.
+   */
+  #initDashboardDemo() {
+    const demoTabs = this.#queryDashboardTabs();
+    const hasDemoSurface =
+      demoTabs.length > 0 ||
+      Boolean(this.#getElement('demo-message-text')) ||
+      Boolean(this.#getElement('demo-score-num'));
+
+    if (!hasDemoSurface) {
+      return;
+    }
+
+    let initialPreset = '';
+    for (const tab of demoTabs) {
+      const isMarkedActive =
+        (tab.classList &&
+          typeof tab.classList.contains === 'function' &&
+          (tab.classList.contains('is-active') || tab.classList.contains('active'))) ||
+        (typeof tab.getAttribute === 'function' &&
+          tab.getAttribute('aria-selected') === 'true');
+
+      if (isMarkedActive) {
+        initialPreset =
+          (typeof tab.getAttribute === 'function'
+            ? tab.getAttribute('data-demo-preset')
+            : tab.dataset?.demoPreset) || '';
+        if (initialPreset) {
+          break;
+        }
+      }
+    }
+
+    if (!initialPreset && demoTabs.length > 0) {
+      const firstTab = demoTabs[0];
+      initialPreset =
+        (typeof firstTab.getAttribute === 'function'
+          ? firstTab.getAttribute('data-demo-preset')
+          : firstTab.dataset?.demoPreset) || '';
+    }
+
+    if (!initialPreset) {
+      initialPreset = 'otp';
+    }
+
+    if (this.#resolveDemoMessage(initialPreset)) {
+      this.runDashboardDemo(initialPreset, { force: true });
+    }
+  }
+
+  /**
+   * Mengambil daftar tombol tab simulasi dashboard secara aman.
+   * @returns {Array<Object>}
+   */
+  #queryDashboardTabs() {
+    if (!this.#document || typeof this.#document.querySelectorAll !== 'function') {
+      return [];
+    }
+
+    try {
+      const nodes = this.#document.querySelectorAll('.demo-tab[data-demo-preset]');
+      return nodes ? Array.from(nodes) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Mencari teks pesan sampel untuk preset tertentu secara aman.
+   * @param {string} presetKey
+   * @returns {string}
+   */
+  #resolveDemoMessage(presetKey) {
+    if (!presetKey || typeof presetKey !== 'string') {
+      return '';
+    }
+
+    const normalized = presetKey.trim().toLowerCase();
+    if (!normalized) {
+      return '';
+    }
+
+    if (this.#sampleMessages instanceof Map && this.#sampleMessages.has(normalized)) {
+      const val = this.#sampleMessages.get(normalized);
+      return typeof val === 'string' ? val : '';
+    }
+
+    if (
+      this.#sampleMessages &&
+      typeof this.#sampleMessages === 'object' &&
+      Object.prototype.hasOwnProperty.call(this.#sampleMessages, normalized)
+    ) {
+      const val = this.#sampleMessages[normalized];
+      if (typeof val === 'string') {
+        return val;
+      }
+    }
+
+    const defaults = PhishGuardApp.DEFAULT_SAMPLE_MESSAGES;
+    if (
+      defaults &&
+      typeof defaults === 'object' &&
+      Object.prototype.hasOwnProperty.call(defaults, normalized)
+    ) {
+      const val = defaults[normalized];
+      return typeof val === 'string' ? val : '';
+    }
+
+    return '';
+  }
+
+  /**
+   * Mengembalikan label sumber simulasi berdasarkan preset.
+   * @param {string} presetKey
+   * @returns {string}
+   */
+  #getDemoSourceLabel(presetKey) {
+    const labels = Object.freeze({
+      otp: 'Simulasi SMS / WhatsApp',
+      prize: 'Simulasi Pesan Undian',
+      threat: 'Simulasi Notifikasi Akun',
+      education: 'Simulasi Pesan Edukasi',
+      normal: 'Simulasi Chat Normal'
+    });
+
+    const normalized = typeof presetKey === 'string' ? presetKey.trim().toLowerCase() : '';
+    return labels[normalized] || 'Simulasi Pesan';
+  }
+
+  /**
+   * Menjalankan DetectionEngine pada teks demo tanpa memengaruhi state scanner maupun riwayat.
+   * @param {string} message
+   * @returns {{ ok: boolean, status: string, snapshot: Object | null, errorMessage: string | null }}
+   */
+  #evaluateDemoMessage(message) {
+    if (!this.#detectionEngine) {
+      return {
+        ok: false,
+        status: 'unavailable',
+        snapshot: null,
+        errorMessage: 'Mesin deteksi tidak tersedia saat ini.'
+      };
+    }
+
+    try {
+      let rawResult = null;
+      let status = 'success';
+
+      if (typeof this.#detectionEngine.analyzeDetailed === 'function') {
+        const detailed = this.#detectionEngine.analyzeDetailed(message);
+        if (!detailed || typeof detailed !== 'object') {
+          return {
+            ok: false,
+            status: 'failed',
+            snapshot: null,
+            errorMessage: 'Hasil analisis simulasi tidak valid.'
+          };
+        }
+
+        status = typeof detailed.status === 'string' ? detailed.status : 'failed';
+        if (
+          status === 'failed' ||
+          status === 'validation_error' ||
+          (detailed.ok === false && status !== 'partial_success')
+        ) {
+          return {
+            ok: false,
+            status,
+            snapshot: null,
+            errorMessage: 'Analisis simulasi tidak dapat diselesaikan.'
+          };
+        }
+
+        rawResult = detailed.result;
+      } else if (typeof this.#detectionEngine.analyze === 'function') {
+        rawResult = this.#detectionEngine.analyze(message);
+      } else {
+        return {
+          ok: false,
+          status: 'unavailable',
+          snapshot: null,
+          errorMessage: 'Mesin deteksi tidak mendukung analisis pesan.'
+        };
+      }
+
+      if (!rawResult || typeof rawResult !== 'object') {
+        return {
+          ok: false,
+          status: 'failed',
+          snapshot: null,
+          errorMessage: 'Hasil analisis simulasi kosong.'
+        };
+      }
+
+      return {
+        ok: true,
+        status,
+        snapshot: this.#normalizeDemoSnapshot(rawResult),
+        errorMessage: null
+      };
+    } catch {
+      return {
+        ok: false,
+        status: 'failed',
+        snapshot: null,
+        errorMessage: 'Terjadi kesalahan saat menganalisis pesan simulasi.'
+      };
+    }
+  }
+
+  /**
+   * Membangun snapshot hasil simulasi yang aman tanpa evidence mentah maupun data sensitif.
+   * @param {Object} rawResult
+   * @returns {Object}
+   */
+  #normalizeDemoSnapshot(rawResult) {
+    const numericScore = Number(rawResult.score);
+    const score = Number.isFinite(numericScore)
+      ? Math.max(0, Math.min(100, Math.round(numericScore)))
+      : 0;
+
+    const derivedKey =
+      score >= 75
+        ? 'critical'
+        : score >= 50
+          ? 'high'
+          : score >= 25
+            ? 'medium'
+            : 'low';
+
+    const rawCategoryKey =
+      typeof rawResult.categoryKey === 'string' && rawResult.categoryKey.trim()
+        ? rawResult.categoryKey.trim().toLowerCase()
+        : '';
+
+    const validKeys = new Set(['low', 'medium', 'high', 'critical']);
+    const categoryKey = validKeys.has(rawCategoryKey) ? rawCategoryKey : derivedKey;
+
+    const categoryLabels = Object.freeze({
+      low: 'Low',
+      medium: 'Medium',
+      high: 'High',
+      critical: 'Critical'
+    });
+
+    const rawCategory =
+      typeof rawResult.category === 'string' && rawResult.category.trim()
+        ? rawResult.category.trim()
+        : typeof rawResult.riskLevel === 'string' && rawResult.riskLevel.trim()
+          ? rawResult.riskLevel.trim()
+          : '';
+    const category = rawCategory || categoryLabels[categoryKey];
+
+    const rawIndicators = Array.isArray(rawResult.indicators) ? rawResult.indicators : [];
+    const indicators = rawIndicators
+      .filter((item) => item && typeof item === 'object')
+      .map((item) => ({
+        id: typeof item.id === 'string' ? item.id : 'unknown',
+        name:
+          typeof item.name === 'string' && item.name.trim()
+            ? item.name.trim()
+            : 'Indikator Mencurigakan',
+        category:
+          typeof item.category === 'string' && item.category.trim()
+            ? item.category.trim()
+            : 'Umum',
+        detector:
+          typeof item.detector === 'string' && item.detector.trim()
+            ? item.detector.trim()
+            : 'PhishGuard',
+        severity:
+          typeof item.severity === 'string' && item.severity.trim()
+            ? item.severity.trim()
+            : 'Medium',
+        weight: Number.isFinite(Number(item.weight)) ? Number(item.weight) : 0
+      }));
+
+    const recommendationSet = new Set();
+    if (Array.isArray(rawResult.recommendations)) {
+      for (const rec of rawResult.recommendations) {
+        if (typeof rec === 'string' && rec.trim()) {
+          recommendationSet.add(rec.trim());
+        }
+      }
+    }
+
+    const summary =
+      typeof rawResult.summary === 'string' && rawResult.summary.trim()
+        ? rawResult.summary.trim()
+        : indicators.length === 0
+          ? 'Tidak terdeteksi indikator phishing atau penipuan.'
+          : `Terdeteksi ${indicators.length} indikator yang perlu diwaspadai.`;
+
+    return {
+      score,
+      category,
+      categoryKey,
+      summary,
+      indicatorCount: indicators.length,
+      indicators,
+      recommendations: Array.from(recommendationSet)
+    };
+  }
+
+  /**
+   * Memperbarui tampilan kartu demo dashboard secara aman tanpa innerHTML.
+   * @param {Object} payload
+   */
+  #renderDashboardDemo(payload) {
+    if (!this.#document) {
+      return;
+    }
+
+    const { presetKey, sourceLabel, message, ok, snapshot, errorMessage } = payload;
+
+    this.#renderDashboardDemoTabs(presetKey);
+
+    const sourceEl = this.#getElement('demo-source');
+    if (sourceEl) {
+      sourceEl.textContent = sourceLabel;
+    }
+
+    const msgEl = this.#getElement('demo-message-text');
+    if (msgEl) {
+      msgEl.textContent = message;
+    }
+
+    const scoreEl = this.#getElement('demo-score-num');
+    const captionEl = this.#getElement('demo-score-caption');
+    const badgeEl = this.#getElement('demo-risk-badge');
+    const tagsEl = this.#getElement('demo-tags');
+
+    if (!ok || !snapshot) {
+      if (scoreEl) {
+        scoreEl.textContent = '--';
+      }
+      if (captionEl) {
+        captionEl.textContent = errorMessage || 'Analisis simulasi tidak tersedia.';
+      }
+      this.#updateDemoRiskBadge(badgeEl, 'error', 'Error');
+      this.#renderDemoTags(tagsEl, {
+        ok: false,
+        errorMessage: errorMessage || 'Mesin deteksi tidak tersedia.'
+      });
+      return;
+    }
+
+    if (scoreEl) {
+      scoreEl.textContent = String(snapshot.score);
+    }
+
+    if (captionEl) {
+      captionEl.textContent =
+        snapshot.indicatorCount === 0
+          ? `${snapshot.category} Risk • Aman (0 indikator) — ${snapshot.summary}`
+          : `${snapshot.category} Risk • ${snapshot.indicatorCount} indikator — ${snapshot.summary}`;
+    }
+
+    this.#updateDemoRiskBadge(badgeEl, snapshot.categoryKey, snapshot.category);
+    this.#renderDemoTags(tagsEl, {
+      ok: true,
+      snapshot
+    });
+  }
+
+  /**
+   * Menyinkronkan status aktif tombol tab preset simulasi.
+   * @param {string} activeKey
+   */
+  #renderDashboardDemoTabs(activeKey) {
+    const tabs = this.#queryDashboardTabs();
+    if (tabs.length === 0) {
+      return;
+    }
+
+    const prefersIsActive = tabs.some(
+      (tab) =>
+        tab.classList &&
+        typeof tab.classList.contains === 'function' &&
+        tab.classList.contains('is-active')
+    );
+    const activeClass = prefersIsActive ? 'is-active' : 'active';
+
+    for (const tab of tabs) {
+      const tabKey =
+        (typeof tab.getAttribute === 'function'
+          ? tab.getAttribute('data-demo-preset')
+          : tab.dataset?.demoPreset) || '';
+      const isSelected = tabKey.trim().toLowerCase() === activeKey;
+
+      if (tab.classList) {
+        if (isSelected) {
+          if (typeof tab.classList.add === 'function') {
+            tab.classList.add(activeClass);
+          }
+        } else if (typeof tab.classList.remove === 'function') {
+          tab.classList.remove('active', 'is-active');
+        }
+      }
+
+      if (typeof tab.setAttribute === 'function') {
+        tab.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+      }
+    }
+  }
+
+  /**
+   * Memperbarui badge risiko demo secara aman tanpa menebak helper eksternal.
+   * @param {Object | null} badgeEl
+   * @param {string} riskKey
+   * @param {string} label
+   */
+  #updateDemoRiskBadge(badgeEl, riskKey, label) {
+    if (!badgeEl) {
+      return;
+    }
+
+    const safeKey =
+      typeof riskKey === 'string' && riskKey.trim()
+        ? riskKey.trim().toLowerCase()
+        : 'low';
+
+    badgeEl.textContent =
+      typeof label === 'string' && label.trim() ? label.trim() : 'Low';
+
+    if (typeof badgeEl.setAttribute === 'function') {
+      badgeEl.setAttribute('data-risk', safeKey);
+    }
+
+    if (badgeEl.classList) {
+      if (typeof badgeEl.classList.remove === 'function') {
+        badgeEl.classList.remove(
+          'risk-badge--low',
+          'risk-badge--medium',
+          'risk-badge--high',
+          'risk-badge--critical',
+          'risk-badge--error'
+        );
+      }
+      if (typeof badgeEl.classList.add === 'function') {
+        badgeEl.classList.add(`risk-badge--${safeKey}`);
+      }
+    }
+  }
+
+  /**
+   * Merender daftar tag indikator dan status aman demo menggunakan DOM API aman.
+   * @param {Object | null} tagsEl
+   * @param {Object} state
+   */
+  #renderDemoTags(tagsEl, state) {
+    if (!tagsEl || !this.#document || typeof this.#document.createElement !== 'function') {
+      return;
+    }
+
+    while (tagsEl.firstChild && typeof tagsEl.removeChild === 'function') {
+      tagsEl.removeChild(tagsEl.firstChild);
+    }
+    if (Array.isArray(tagsEl.children) && typeof tagsEl.removeChild !== 'function') {
+      tagsEl.children.length = 0;
+    }
+
+    const appendTag = (text, extraClass) => {
+      if (!text || typeof tagsEl.appendChild !== 'function') {
+        return;
+      }
+      const span = this.#document.createElement('span');
+      span.className = extraClass ? `tag demo-tag ${extraClass}` : 'tag demo-tag';
+      span.textContent = text;
+      tagsEl.appendChild(span);
+    };
+
+    if (!state.ok || !state.snapshot) {
+      appendTag(state.errorMessage || 'Analisis gagal', 'demo-tag--error');
+      return;
+    }
+
+    const { snapshot } = state;
+    if (snapshot.indicators.length === 0) {
+      appendTag('Aman: Tidak ditemukan indikator ancaman', 'demo-tag--safe');
+      return;
+    }
+
+    for (const indicator of snapshot.indicators) {
+      appendTag(
+        `${indicator.name} (${indicator.category} • ${indicator.severity})`,
+        'demo-tag--indicator'
+      );
+    }
+
+    if (snapshot.recommendations.length > 0) {
+      appendTag(`Saran: ${snapshot.recommendations[0]}`, 'demo-tag--recommendation');
+    }
+  }
+
+  /**
+   * Membuat salinan defensif hasil runDashboardDemo agar state cache terlindungi.
+   * @param {Object} outcome
+   * @returns {Object}
+   */
+  #cloneDemoOutcome(outcome) {
+    return {
+      ok: Boolean(outcome.ok),
+      status: outcome.status,
+      preset: outcome.preset,
+      sourceLabel: outcome.sourceLabel,
+      message: outcome.message,
+      cached: Boolean(outcome.cached),
+      errorMessage: outcome.errorMessage || null,
+      snapshot: outcome.snapshot
+        ? {
+            score: outcome.snapshot.score,
+            category: outcome.snapshot.category,
+            categoryKey: outcome.snapshot.categoryKey,
+            summary: outcome.snapshot.summary,
+            indicatorCount: outcome.snapshot.indicatorCount,
+            indicators: outcome.snapshot.indicators.map((item) => ({ ...item })),
+            recommendations: [...outcome.snapshot.recommendations]
+          }
+        : null
+    };
   }
 
   /**
