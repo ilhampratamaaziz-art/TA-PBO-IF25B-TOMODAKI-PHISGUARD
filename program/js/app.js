@@ -2,8 +2,8 @@
  * PhishGuard — Application Layer (PhishGuardApp)
  *
  * Lapisan orkestrasi aplikasi yang menghubungkan DetectionEngine, HistoryManager,
- * manajemen state internal, penanganan error terstruktur, serta integrasi DOM aman
- * tanpa menggunakan innerHTML pada teks pengguna atau hasil deteksi.
+ * manajemen state internal, penanganan error terstruktur, notifikasi toast, serta
+ * integrasi UI halaman Scanner yang aman dari DOM XSS (tanpa innerHTML).
  */
 
 'use strict';
@@ -53,24 +53,43 @@ function resolveAppDependencies() {
 
 /**
  * Class PhishGuardApp
- * Pengelola utama alur kerja pemindaian, penyimpanan riwayat privasi-terjaga,
+ * Pengelola utama alur kerja pemindaian, penyimpanan riwayat eksplisit berbasis privasi,
  * manajemen state terenkapsulasi, dan sinkronisasi UI yang aman dari DOM XSS.
  */
 class PhishGuardApp {
   static DEFAULT_MAX_LENGTH = 5000;
+  static DEFAULT_TOAST_DURATION_MS = 3500;
+  static DEFAULT_SAMPLE_MESSAGES = Object.freeze({
+    otp:
+      'PERINGATAN: Akun Anda akan segera diblokir sementara. Segera kirimkan kode OTP 6 digit ke http://verifikasi-akun.xyz/login untuk pemulihan akses.',
+    prize:
+      'Selamat! Nomor Anda terpilih sebagai pemenang undian berhadiah uang tunai Rp25 juta. Segera transfer biaya administrasi ke rekening 1234567890 untuk pencairan.',
+    threat:
+      'Akun m-Banking Anda terancam dinonaktifkan dalam 24 jam apabila tidak segera melakukan verifikasi data akun sekarang.',
+    education:
+      'Edukasi Keamanan: Jangan pernah membagikan kode OTP, PIN, atau kata sandi kepada siapa pun termasuk pihak yang mengaku petugas resmi bank.',
+    normal:
+      'Selamat pagi, rapat koordinasi kelompok kita hari ini dimulai pukul 10.00 WIB di ruang lab komputer.'
+  });
+
   static #INVISIBLE_CHARS_REGEX = /[\u200B-\u200F\u202A-\u202E\u2060\uFEFF\u00AD]/g;
   static #SECRET_LEAK_REGEX =
     /\b(otp|pin|password|kata\s+sandi|passcode|cvv|nik|token)\b(\s*(?::|=|\badalah\b)\s*)([^\s,;]+)/gi;
+  static #bootstrappedDocs = new WeakMap();
 
   #detectionEngine;
   #historyManager;
   #document;
+  #navigator;
   #maxLength;
   #autoSave;
+  #toastDurationMs;
+  #sampleMessages;
   #initialized;
   #scanning;
   #domBound;
   #lastResult;
+  #lastResultSaved;
   #lastError;
   #historyFilter;
   #historyQuery;
@@ -80,8 +99,11 @@ class PhishGuardApp {
    * @param {Object|null} [options.detectionEngine] - Instance DetectionEngine (mendukung DI)
    * @param {Object|null} [options.historyManager] - Instance HistoryManager (mendukung DI)
    * @param {Object|null} [options.document] - Referensi document DOM (opsional, aman tanpa DOM di Node.js)
+   * @param {Object|null} [options.navigator] - Referensi navigator untuk Clipboard API (mendukung DI)
    * @param {number} [options.maxLength=5000] - Batas panjang input teks pemindaian
-   * @param {boolean} [options.autoSave=true] - Apakah hasil valid otomatis disimpan ke HistoryManager
+   * @param {boolean} [options.autoSave=true] - Perilaku simpan otomatis untuk pemanggilan programatik scan()
+   * @param {number} [options.toastDurationMs=3500] - Durasi tampil toast notifikasi (0 menonaktifkan timer auto-hide)
+   * @param {Object<string, string>} [options.sampleMessages] - Override peta contoh pesan scanner
    */
   constructor(options = {}) {
     if (options !== undefined && options !== null && (typeof options !== 'object' || Array.isArray(options))) {
@@ -101,12 +123,26 @@ class PhishGuardApp {
       throw new TypeError('Opsi autoSave pada PhishGuardApp harus berupa boolean.');
     }
 
+    const resolvedToastDuration =
+      opts.toastDurationMs !== undefined
+        ? opts.toastDurationMs
+        : PhishGuardApp.DEFAULT_TOAST_DURATION_MS;
+    if (!Number.isInteger(resolvedToastDuration) || resolvedToastDuration < 0) {
+      throw new RangeError('toastDurationMs harus berupa bilangan bulat non-negatif (>= 0).');
+    }
+
     this.#maxLength = resolvedMaxLength;
     this.#autoSave = opts.autoSave !== undefined ? opts.autoSave : true;
+    this.#toastDurationMs = resolvedToastDuration;
+    this.#sampleMessages = {
+      ...PhishGuardApp.DEFAULT_SAMPLE_MESSAGES,
+      ...(opts.sampleMessages && typeof opts.sampleMessages === 'object' ? opts.sampleMessages : {})
+    };
     this.#initialized = false;
     this.#scanning = false;
     this.#domBound = false;
     this.#lastResult = null;
+    this.#lastResultSaved = false;
     this.#lastError = null;
     this.#historyFilter = 'all';
     this.#historyQuery = '';
@@ -116,6 +152,13 @@ class PhishGuardApp {
       this.#document = opts.document && typeof opts.document === 'object' ? opts.document : null;
     } else {
       this.#document = typeof document !== 'undefined' ? document : null;
+    }
+
+    // Resolusi navigator opsional untuk Clipboard API
+    if (Object.prototype.hasOwnProperty.call(opts, 'navigator')) {
+      this.#navigator = opts.navigator && typeof opts.navigator === 'object' ? opts.navigator : null;
+    } else {
+      this.#navigator = typeof navigator !== 'undefined' ? navigator : null;
     }
 
     // Resolusi DetectionEngine dengan mendukung explicit null saat pengujian ketiadaan dependency
@@ -143,6 +186,40 @@ class PhishGuardApp {
     } else {
       this.#historyManager = null;
     }
+  }
+
+  /**
+   * Bootstrap singleton yang aman di browser: menjamin satu instance terinisialisasi
+   * per document (dengan autoSave: false agar tombol "Simpan Hasil" UI bersifat eksplisit).
+   * @param {Object} [options={}]
+   * @returns {PhishGuardApp}
+   */
+  static bootstrap(options = {}) {
+    const opts = options && typeof options === 'object' ? options : {};
+    const targetDoc = Object.prototype.hasOwnProperty.call(opts, 'document')
+      ? opts.document
+      : typeof document !== 'undefined'
+        ? document
+        : null;
+
+    if (targetDoc && typeof targetDoc === 'object' && PhishGuardApp.#bootstrappedDocs.has(targetDoc)) {
+      const existing = PhishGuardApp.#bootstrappedDocs.get(targetDoc);
+      existing.initialize();
+      return existing;
+    }
+
+    const app = new PhishGuardApp({
+      autoSave: false,
+      ...opts,
+      document: targetDoc
+    });
+
+    if (targetDoc && typeof targetDoc === 'object') {
+      PhishGuardApp.#bootstrappedDocs.set(targetDoc, app);
+    }
+
+    app.initialize();
+    return app;
   }
 
   /**
@@ -235,6 +312,7 @@ class PhishGuardApp {
     if (this.#document) {
       this.#bindDomEventsOnce();
       this.#syncHistoryViews();
+      this.#updateSaveButtonUi();
     }
 
     this.#initialized = true;
@@ -296,7 +374,7 @@ class PhishGuardApp {
    * Menjalankan alur pemindaian lengkap secara aman:
    * cegah pemindaian bersamaan -> validasi input -> panggil DetectionEngine.analyzeDetailed()
    * -> tangani status (success, partial_success, failed, validation_error)
-   * -> simpan hasil valid via HistoryManager -> perbarui UI jika tersedia.
+   * -> simpan opsional via HistoryManager -> perbarui UI dan toast notifikasi.
    * @param {unknown} message
    * @param {Object} [scanOptions={}]
    * @param {boolean} [scanOptions.autoSave]
@@ -350,8 +428,10 @@ class PhishGuardApp {
           errorType: 'DependencyError',
           message: 'Mesin deteksi (DetectionEngine) tidak tersedia.'
         };
+        this.#clearActiveResultForFailure();
         this.#lastError = { code: missingErr.code, message: missingErr.message };
         this.#renderValidationOrError(missingErr.message);
+        this.#showToast(missingErr.message, 'error');
         return {
           ok: false,
           status: 'engine_unavailable',
@@ -373,8 +453,10 @@ class PhishGuardApp {
           errorType: validation.errorType || 'validation',
           message: validation.error || 'Masukan tidak valid.'
         };
+        this.#clearActiveResultForFailure();
         this.#lastError = { code: valErr.code, message: valErr.message };
         this.#renderValidationOrError(valErr.message);
+        this.#showToast(valErr.message, 'warning');
         return {
           ok: false,
           status: 'validation_error',
@@ -401,8 +483,10 @@ class PhishGuardApp {
           'ENGINE_EXCEPTION',
           'Terjadi gangguan saat menjalankan analisis pesan.'
         );
+        this.#clearActiveResultForFailure();
         this.#lastError = { code: safeErr.code, message: safeErr.message };
         this.#renderValidationOrError(safeErr.message);
+        this.#showToast(safeErr.message, 'error');
         return {
           ok: false,
           status: 'failed',
@@ -423,8 +507,10 @@ class PhishGuardApp {
           errorType: 'TypeError',
           message: 'Keluaran mesin deteksi tidak valid.'
         };
+        this.#clearActiveResultForFailure();
         this.#lastError = { code: invalidOutErr.code, message: invalidOutErr.message };
         this.#renderValidationOrError(invalidOutErr.message);
+        this.#showToast(invalidOutErr.message, 'error');
         return {
           ok: false,
           status: 'failed',
@@ -449,8 +535,10 @@ class PhishGuardApp {
             (engineOutput.validationError && engineOutput.validationError.message) ||
             'Pesan gagal melewati validasi mesin deteksi.'
         };
+        this.#clearActiveResultForFailure();
         this.#lastError = { code: engineValErr.code, message: engineValErr.message };
         this.#renderValidationOrError(engineValErr.message);
+        this.#showToast(engineValErr.message, 'warning');
         return {
           ok: false,
           status: 'validation_error',
@@ -472,8 +560,10 @@ class PhishGuardApp {
           message: 'Seluruh modul deteksi gagal menganalisis pesan. Silakan coba lagi.'
         };
         const safeEngineErrors = PhishGuardApp.#sanitizeDetectorErrors(engineOutput.errors);
+        this.#clearActiveResultForFailure();
         this.#lastError = { code: failedErr.code, message: failedErr.message };
         this.#renderValidationOrError(failedErr.message);
+        this.#showToast(failedErr.message, 'error');
         return {
           ok: false,
           status: 'failed',
@@ -498,6 +588,7 @@ class PhishGuardApp {
       const safeDetectorErrors = PhishGuardApp.#sanitizeDetectorErrors(engineOutput.errors);
 
       this.#lastResult = PhishGuardApp.#cloneResultSnapshot(safeResultSnapshot);
+      this.#lastResultSaved = false;
 
       let historySaved = false;
       let savedRecord = null;
@@ -513,6 +604,7 @@ class PhishGuardApp {
           try {
             savedRecord = this.#historyManager.save(engineOutput.result);
             historySaved = true;
+            this.#lastResultSaved = true;
           } catch (saveErr) {
             historyError = PhishGuardApp.#buildSafeUserError(
               saveErr,
@@ -538,6 +630,17 @@ class PhishGuardApp {
       this.#renderScanResult(safeResultSnapshot, { historySaved, historyError });
       this.#syncHistoryViews();
 
+      if (historyError) {
+        this.#showToast(historyError.message, 'error');
+      } else if (safeDetectorErrors.length > 0) {
+        this.#showToast(
+          'Analisis selesai sebagian; salah satu modul mengalami gangguan.',
+          'warning'
+        );
+      } else {
+        this.#showToast('Analisis pesan selesai.', 'success');
+      }
+
       return {
         ok: true,
         status: engineStatus,
@@ -554,6 +657,173 @@ class PhishGuardApp {
       this.#scanning = false;
       this.#renderLoadingState(false);
     }
+  }
+
+  /**
+   * Menyimpan hasil scanning terakhir yang valid secara eksplisit ke HistoryManager.
+   * Mencegah penyimpanan hasil gagal dan mencegah penyimpanan ganda untuk hasil yang sama.
+   * @returns {{
+   *   ok: boolean,
+   *   saved: boolean,
+   *   alreadySaved: boolean,
+   *   record: Object|null,
+   *   error: Object|null
+   * }}
+   */
+  saveLastResult() {
+    if (!this.#lastResult) {
+      const noResultErr = {
+        code: 'NO_SCAN_RESULT',
+        message: 'Belum ada hasil analisis valid yang dapat disimpan.'
+      };
+      this.#lastError = { ...noResultErr };
+      this.#showToast(noResultErr.message, 'warning');
+      return {
+        ok: false,
+        saved: false,
+        alreadySaved: false,
+        record: null,
+        error: noResultErr
+      };
+    }
+
+    if (this.#lastResultSaved) {
+      const dupErr = {
+        code: 'ALREADY_SAVED',
+        message: 'Hasil analisis ini sudah tersimpan di riwayat lokal.'
+      };
+      this.#showToast(dupErr.message, 'info');
+      return {
+        ok: false,
+        saved: false,
+        alreadySaved: true,
+        record: null,
+        error: dupErr
+      };
+    }
+
+    if (!this.#historyManager || typeof this.#historyManager.save !== 'function') {
+      const unavailableErr = {
+        code: 'HISTORY_UNAVAILABLE',
+        message: 'HistoryManager tidak tersedia untuk menyimpan riwayat.'
+      };
+      this.#lastError = { ...unavailableErr };
+      this.#renderValidationOrError(unavailableErr.message);
+      this.#showToast(unavailableErr.message, 'error');
+      return {
+        ok: false,
+        saved: false,
+        alreadySaved: false,
+        record: null,
+        error: unavailableErr
+      };
+    }
+
+    try {
+      const record = this.#historyManager.save(this.#lastResult);
+      this.#lastResultSaved = true;
+      this.#lastError = null;
+      this.#updateSaveButtonUi();
+      this.#syncHistoryViews();
+      this.#showToast('Hasil analisis berhasil disimpan ke riwayat lokal.', 'success');
+
+      return {
+        ok: true,
+        saved: true,
+        alreadySaved: false,
+        record: record ? PhishGuardApp.#deepClonePlain(record) : null,
+        error: null
+      };
+    } catch (err) {
+      const safeErr = PhishGuardApp.#buildSafeUserError(
+        err,
+        'HISTORY_SAVE_FAILED',
+        'Gagal menyimpan hasil analisis ke penyimpanan lokal.'
+      );
+      this.#lastError = { code: safeErr.code, message: safeErr.message };
+      this.#renderValidationOrError(safeErr.message);
+      this.#updateSaveButtonUi({ saveFailed: true });
+      this.#showToast(safeErr.message, 'error');
+
+      return {
+        ok: false,
+        saved: false,
+        alreadySaved: false,
+        record: null,
+        error: safeErr
+      };
+    }
+  }
+
+  /**
+   * Menempelkan teks dari Clipboard API ke textarea `#message-input` secara aman.
+   * @returns {Promise<{ ok: boolean, text: string, error: Object|null }>}
+   */
+  async pasteFromClipboard() {
+    const clipboard = this.#navigator && this.#navigator.clipboard;
+    if (!clipboard || typeof clipboard.readText !== 'function') {
+      const err = {
+        code: 'CLIPBOARD_UNAVAILABLE',
+        message: 'Akses clipboard tidak tersedia di browser ini. Tempel pesan secara manual.'
+      };
+      this.#showToast(err.message, 'warning');
+      return { ok: false, text: '', error: err };
+    }
+
+    try {
+      const clipText = await clipboard.readText();
+      if (typeof clipText !== 'string' || !clipText.replace(PhishGuardApp.#INVISIBLE_CHARS_REGEX, '').trim()) {
+        const emptyErr = {
+          code: 'CLIPBOARD_EMPTY',
+          message: 'Clipboard kosong atau tidak berisi teks yang dapat ditempel.'
+        };
+        this.#showToast(emptyErr.message, 'warning');
+        return { ok: false, text: '', error: emptyErr };
+      }
+
+      const messageInput = this.#getElement('message-input');
+      if (messageInput) {
+        messageInput.value = clipText;
+      }
+      this.#updateCharacterCounter(clipText.length);
+      this.#clearValidationAlert();
+      this.#showToast('Teks dari clipboard berhasil ditempel.', 'success');
+
+      return { ok: true, text: clipText, error: null };
+    } catch {
+      const err = {
+        code: 'CLIPBOARD_PERMISSION_DENIED',
+        message: 'Gagal membaca clipboard. Izinkan akses clipboard atau tempel pesan secara manual.'
+      };
+      this.#showToast(err.message, 'error');
+      return { ok: false, text: '', error: err };
+    }
+  }
+
+  /**
+   * Mengisi textarea scanner dengan contoh pesan yang sesuai atribut `data-sample`.
+   * @param {string} sampleKey
+   * @returns {boolean}
+   */
+  applySampleMessage(sampleKey) {
+    if (typeof sampleKey !== 'string') return false;
+    const key = sampleKey.trim();
+    if (!Object.prototype.hasOwnProperty.call(this.#sampleMessages, key)) {
+      return false;
+    }
+
+    const sampleText = this.#sampleMessages[key];
+    const messageInput = this.#getElement('message-input');
+    if (messageInput) {
+      messageInput.value = sampleText;
+      if (typeof messageInput.focus === 'function') {
+        messageInput.focus();
+      }
+    }
+    this.#updateCharacterCounter(sampleText.length);
+    this.#clearValidationAlert();
+    this.#showToast('Contoh pesan dimuat. Klik "Analisis Pesan" untuk memindai.', 'info');
+    return true;
   }
 
   /**
@@ -651,7 +921,10 @@ class PhishGuardApp {
       }
 
       this.#lastError = null;
+      this.#lastResultSaved = false;
+      this.#updateSaveButtonUi();
       this.#syncHistoryViews();
+      this.#showToast('Seluruh riwayat pemindaian berhasil dihapus.', 'info');
       return { ok: true, cleared: true, error: null };
     } catch (err) {
       const safeErr = PhishGuardApp.#buildSafeUserError(
@@ -660,6 +933,7 @@ class PhishGuardApp {
         'Gagal menghapus seluruh riwayat penyimpanan lokal.'
       );
       this.#lastError = { code: safeErr.code, message: safeErr.message };
+      this.#showToast(safeErr.message, 'error');
       return { ok: false, cleared: false, error: safeErr };
     }
   }
@@ -671,6 +945,7 @@ class PhishGuardApp {
    *   initialized: boolean,
    *   scanning: boolean,
    *   autoSave: boolean,
+   *   lastResultSaved: boolean,
    *   hasDetectionEngine: boolean,
    *   hasHistoryManager: boolean,
    *   lastResult: Object|null,
@@ -682,11 +957,23 @@ class PhishGuardApp {
       initialized: this.#initialized,
       scanning: this.#scanning,
       autoSave: this.#autoSave,
+      lastResultSaved: this.#lastResultSaved,
       hasDetectionEngine: Boolean(this.#detectionEngine),
       hasHistoryManager: Boolean(this.#historyManager),
       lastResult: this.getLastResult(),
       lastError: this.#lastError ? { ...this.#lastError } : null
     };
+  }
+
+  #clearActiveResultForFailure() {
+    this.#lastResult = null;
+    this.#lastResultSaved = false;
+    const resultSection = this.#getElement('result-section');
+    if (resultSection && resultSection.classList) {
+      resultSection.classList.remove('is-visible');
+    }
+    this.#updateGaugeSvg(0, 'low');
+    this.#updateSaveButtonUi();
   }
 
   /**
@@ -859,7 +1146,9 @@ class PhishGuardApp {
 
     const candidateMsg = err instanceof Error && typeof err.message === 'string' ? err.message.trim() : '';
     const looksLikeInternalPathOrStack =
-      /[\\/](?:Users|home|var|app|program|tests)[\\/]|at\s+\w+\s+\(/i.test(candidateMsg);
+      /[a-z]:[\\/]|[\\/](?:Users|home|var|app|program|tests|src|tmp)[\\/]|\bat\s+\S+\s+\(|file:\/\//i.test(
+        candidateMsg
+      );
     if (!candidateMsg || looksLikeInternalPathOrStack || rawCode === 'ENGINE_EXCEPTION') {
       return {
         code: rawCode || fallbackCode,
@@ -922,7 +1211,7 @@ class PhishGuardApp {
     return clone;
   }
 
-  // ==================== Integrasi DOM Opsional dan Aman XSS ====================
+  // ==================== Integrasi DOM Halaman Scanner & UI Aman XSS ====================
 
   #getElement(id) {
     if (!this.#document || typeof this.#document.getElementById !== 'function') {
@@ -942,6 +1231,14 @@ class PhishGuardApp {
     }
   }
 
+  #updateCharacterCounter(length) {
+    const charCounter = this.#getElement('char-counter');
+    if (charCounter) {
+      const safeLen = Number.isInteger(length) && length >= 0 ? length : 0;
+      charCounter.textContent = `${safeLen.toLocaleString('id-ID')} / ${this.#maxLength.toLocaleString('id-ID')} karakter`;
+    }
+  }
+
   #bindDomEventsOnce() {
     if (this.#domBound || !this.#document) return;
     this.#domBound = true;
@@ -958,26 +1255,22 @@ class PhishGuardApp {
       });
     }
 
-    // 2. Elemen halaman Scanner (hanya terikat bila elemen benar-benar ada)
+    // 2. Elemen halaman Scanner (hanya diikat bila elemen tersedia di DOM)
     const scannerForm = this.#getElement('scanner-form');
     const messageInput = this.#getElement('message-input');
-    const charCounter = this.#getElement('char-counter');
     const clearBtn = this.#getElement('clear-btn');
+    const pasteBtn = this.#getElement('paste-btn');
     const rescanBtn = this.#getElement('rescan-btn');
     const saveResultBtn = this.#getElement('save-result-btn');
 
     if (messageInput && typeof messageInput.addEventListener === 'function') {
-      const updateCounter = () => {
-        if (charCounter) {
-          const len = typeof messageInput.value === 'string' ? messageInput.value.length : 0;
-          charCounter.textContent = `${len.toLocaleString('id-ID')} / ${this.#maxLength.toLocaleString('id-ID')} karakter`;
-        }
-      };
       messageInput.addEventListener('input', () => {
-        updateCounter();
+        const len = typeof messageInput.value === 'string' ? messageInput.value.length : 0;
+        this.#updateCharacterCounter(len);
         this.#clearValidationAlert();
       });
-      updateCounter();
+      const initialLen = typeof messageInput.value === 'string' ? messageInput.value.length : 0;
+      this.#updateCharacterCounter(initialLen);
     }
 
     if (scannerForm && typeof scannerForm.addEventListener === 'function') {
@@ -986,49 +1279,48 @@ class PhishGuardApp {
           event.preventDefault();
         }
         const rawText = messageInput && typeof messageInput.value === 'string' ? messageInput.value : '';
-        this.scan(rawText);
+        // Pemindaian dari UI tidak menyimpan otomatis; user wajib menekan "Simpan Hasil"
+        this.scan(rawText, { autoSave: false });
       });
     }
 
     if (clearBtn && typeof clearBtn.addEventListener === 'function') {
       clearBtn.addEventListener('click', () => {
         if (messageInput) messageInput.value = '';
-        if (charCounter) {
-          charCounter.textContent = `0 / ${this.#maxLength.toLocaleString('id-ID')} karakter`;
-        }
+        this.#updateCharacterCounter(0);
         this.#clearValidationAlert();
-        const resultSection = this.#getElement('result-section');
-        if (resultSection && resultSection.classList) {
-          resultSection.classList.remove('is-visible');
-        }
+        this.#clearActiveResultForFailure();
       });
+    }
+
+    if (pasteBtn && typeof pasteBtn.addEventListener === 'function') {
+      pasteBtn.addEventListener('click', () => {
+        this.pasteFromClipboard().catch(() => {});
+      });
+    }
+
+    if (typeof this.#document.querySelectorAll === 'function') {
+      const sampleChips = this.#document.querySelectorAll('.sample-chip[data-sample]');
+      for (const chip of sampleChips) {
+        if (chip && typeof chip.addEventListener === 'function') {
+          chip.addEventListener('click', () => {
+            const key = chip.getAttribute ? chip.getAttribute('data-sample') : '';
+            this.applySampleMessage(key);
+          });
+        }
+      }
     }
 
     if (rescanBtn && typeof rescanBtn.addEventListener === 'function') {
       rescanBtn.addEventListener('click', () => {
         const rawText = messageInput && typeof messageInput.value === 'string' ? messageInput.value : '';
-        this.scan(rawText);
+        this.scan(rawText, { autoSave: false });
       });
     }
 
     if (saveResultBtn && typeof saveResultBtn.addEventListener === 'function') {
       saveResultBtn.addEventListener('click', () => {
-        if (!this.#lastResult || !this.#historyManager) return;
-        try {
-          this.#historyManager.save(this.#lastResult);
-          const saveBtnText = this.#getElement('save-btn-text');
-          if (saveBtnText) {
-            saveBtnText.textContent = 'Tersimpan';
-          }
-          this.#syncHistoryViews();
-        } catch (err) {
-          const safeErr = PhishGuardApp.#buildSafeUserError(
-            err,
-            'HISTORY_SAVE_FAILED',
-            'Gagal menyimpan hasil ke riwayat lokal.'
-          );
-          this.#renderValidationOrError(safeErr.message);
-        }
+        this.saveLastResult();
       });
     }
 
@@ -1075,12 +1367,21 @@ class PhishGuardApp {
 
   #renderLoadingState(isLoading) {
     const loadingEl = this.#getElement('scan-loading');
+    const stepEl = this.#getElement('scan-loading-step');
     const scanBtn = this.#getElement('scan-btn');
     if (loadingEl && loadingEl.classList) {
       loadingEl.classList.toggle('is-visible', Boolean(isLoading));
     }
+    if (stepEl) {
+      stepEl.textContent = isLoading
+        ? 'Memeriksa konteks kalimat, pola penipuan, dan struktur URL...'
+        : 'Memeriksa konteks kalimat dan pola risiko';
+    }
     if (scanBtn) {
       scanBtn.disabled = Boolean(isLoading);
+      if (scanBtn.classList) {
+        scanBtn.classList.toggle('is-loading', Boolean(isLoading));
+      }
     }
   }
 
@@ -1106,7 +1407,70 @@ class PhishGuardApp {
     }
   }
 
-  #renderScanResult(result, { historySaved, historyError }) {
+  #updateGaugeSvg(score, categoryKey) {
+    const gaugeEl = this.#getElement('gauge-progress');
+    if (!gaugeEl) return;
+
+    const rawRadius =
+      typeof gaugeEl.getAttribute === 'function' ? Number(gaugeEl.getAttribute('r')) : NaN;
+    const radius = Number.isFinite(rawRadius) && rawRadius > 0 ? rawRadius : 54;
+    const circumference = 2 * Math.PI * radius;
+    const safeScore =
+      typeof score === 'number' && Number.isFinite(score)
+        ? Math.min(100, Math.max(0, Math.round(score)))
+        : 0;
+    const dashOffset = circumference * (1 - safeScore / 100);
+
+    if (gaugeEl.style) {
+      gaugeEl.style.strokeDasharray = circumference.toFixed(2);
+      gaugeEl.style.strokeDashoffset = dashOffset.toFixed(2);
+    }
+    if (typeof gaugeEl.setAttribute === 'function') {
+      gaugeEl.setAttribute('data-score', String(safeScore));
+      gaugeEl.setAttribute('data-risk', categoryKey || 'low');
+    }
+  }
+
+  #updateBadgeStyle(badgeEl, label, categoryKey) {
+    if (!badgeEl) return;
+    badgeEl.textContent = label;
+    if (badgeEl.classList) {
+      badgeEl.classList.remove(
+        'risk-badge--low',
+        'risk-badge--medium',
+        'risk-badge--high',
+        'risk-badge--critical'
+      );
+      badgeEl.classList.add(`risk-badge--${categoryKey || 'low'}`);
+    }
+    if (typeof badgeEl.setAttribute === 'function') {
+      badgeEl.setAttribute('data-risk', categoryKey || 'low');
+    }
+  }
+
+  #updateSaveButtonUi({ saveFailed = false } = {}) {
+    const saveResultBtn = this.#getElement('save-result-btn');
+    const saveBtnText = this.#getElement('save-btn-text');
+
+    if (!this.#lastResult) {
+      if (saveResultBtn) saveResultBtn.disabled = true;
+      if (saveBtnText) saveBtnText.textContent = 'Simpan Hasil';
+      return;
+    }
+
+    if (this.#lastResultSaved) {
+      if (saveResultBtn) saveResultBtn.disabled = true;
+      if (saveBtnText) saveBtnText.textContent = 'Tersimpan';
+      return;
+    }
+
+    if (saveResultBtn) saveResultBtn.disabled = false;
+    if (saveBtnText) {
+      saveBtnText.textContent = saveFailed ? 'Gagal Simpan (Coba Lagi)' : 'Simpan Hasil';
+    }
+  }
+
+  #renderScanResult(result, { historyError } = {}) {
     const resultSection = this.#getElement('result-section');
     if (!resultSection) return;
 
@@ -1121,54 +1485,83 @@ class PhishGuardApp {
 
     setText('result-score-value', result.score);
     setText('detail-score-text', `${result.score} / 100`);
-    setText('result-category-badge', result.category);
-    setText('detail-category-badge', result.category);
+    this.#updateBadgeStyle(this.#getElement('result-category-badge'), result.category, result.categoryKey);
+    this.#updateBadgeStyle(this.#getElement('detail-category-badge'), result.category, result.categoryKey);
+    setText('result-heading', `Ringkasan Risiko — ${result.riskLevel}`);
     setText('result-summary-text', result.summary);
     setText('detail-indicator-count', result.indicatorCount);
     setText('indicator-count', result.indicatorCount);
     setText('detail-url-count', result.urlCount);
     setText('url-count', result.urlCount);
 
-    const saveBtnText = this.#getElement('save-btn-text');
-    if (saveBtnText) {
-      saveBtnText.textContent = historySaved
-        ? 'Tersimpan'
-        : historyError
-          ? 'Gagal Simpan (Coba Lagi)'
-          : 'Simpan Hasil';
-    }
+    this.#updateGaugeSvg(result.score, result.categoryKey);
+    this.#updateSaveButtonUi({ saveFailed: Boolean(historyError) });
 
     const indicatorsContainer = this.#getElement('indicators-container');
     if (indicatorsContainer && typeof this.#document.createElement === 'function') {
       this.#clearElementChildren(indicatorsContainer);
-      for (const ind of result.indicators) {
-        const card = this.#document.createElement('div');
-        card.className = 'indicator-card';
-        const title = this.#document.createElement('strong');
-        title.textContent = `${ind.name} (${ind.severity})`;
-        const reason = this.#document.createElement('p');
-        reason.textContent = ind.reason;
-        card.appendChild(title);
-        card.appendChild(reason);
-        indicatorsContainer.appendChild(card);
+      if (result.indicators.length === 0) {
+        const emptyInfo = this.#document.createElement('p');
+        emptyInfo.className = 'empty-indicator-note';
+        emptyInfo.textContent = 'Tidak ada indikator risiko yang terdeteksi oleh aturan lokal.';
+        indicatorsContainer.appendChild(emptyInfo);
+      } else {
+        for (const ind of result.indicators) {
+          const card = this.#document.createElement('div');
+          card.className = 'indicator-card';
+
+          const header = this.#document.createElement('div');
+          header.className = 'indicator-card-header';
+
+          const title = this.#document.createElement('strong');
+          title.textContent = ind.name;
+
+          const meta = this.#document.createElement('span');
+          meta.className = 'indicator-meta';
+          meta.textContent = `${ind.severity} • ${ind.category}`;
+
+          const reason = this.#document.createElement('p');
+          reason.textContent = ind.reason;
+
+          header.appendChild(title);
+          header.appendChild(meta);
+          card.appendChild(header);
+          card.appendChild(reason);
+          indicatorsContainer.appendChild(card);
+        }
       }
     }
 
     const urlsContainer = this.#getElement('urls-container');
     if (urlsContainer && typeof this.#document.createElement === 'function') {
       this.#clearElementChildren(urlsContainer);
-      for (const urlInfo of result.urls) {
-        const row = this.#document.createElement('div');
-        row.className = 'url-item';
-        row.textContent = `${urlInfo.hostname || '-'} (${urlInfo.protocol || 'unknown'}) — ${urlInfo.note || ''}`;
-        urlsContainer.appendChild(row);
+      if (result.urls.length === 0) {
+        const noUrl = this.#document.createElement('p');
+        noUrl.className = 'empty-url-note';
+        noUrl.textContent = 'Tidak ditemukan URL pada pesan ini.';
+        urlsContainer.appendChild(noUrl);
+      } else {
+        for (const urlInfo of result.urls) {
+          const row = this.#document.createElement('div');
+          row.className = 'url-item';
+          const flagLabels =
+            Array.isArray(urlInfo.flags) && urlInfo.flags.length > 0
+              ? ` [${urlInfo.flags.map((f) => f.label).filter(Boolean).join(', ')}]`
+              : '';
+          row.textContent = `${urlInfo.hostname || '-'} (${urlInfo.protocol || 'unknown'})${flagLabels} — ${urlInfo.note || ''}`;
+          urlsContainer.appendChild(row);
+        }
       }
     }
 
     const recList = this.#getElement('recommendations-list');
     if (recList && typeof this.#document.createElement === 'function') {
       this.#clearElementChildren(recList);
-      for (const rec of result.recommendations) {
+      const recs =
+        result.recommendations.length > 0
+          ? result.recommendations
+          : ['Tetap verifikasi identitas pengirim melalui kanal resmi sebelum mengambil tindakan.'];
+      for (const rec of recs) {
         const li = this.#document.createElement('li');
         li.textContent = rec;
         recList.appendChild(li);
@@ -1183,6 +1576,46 @@ class PhishGuardApp {
         row.className = 'breakdown-row';
         row.textContent = `${b.label}: ${b.appliedWeight} poin (${b.note})`;
         breakdownEl.appendChild(row);
+      }
+    }
+  }
+
+  #showToast(message, type = 'info') {
+    const container = this.#getElement('toast-container');
+    if (!container || !this.#document || typeof this.#document.createElement !== 'function') {
+      return;
+    }
+
+    while (
+      container.children &&
+      container.children.length >= 4 &&
+      container.firstChild &&
+      typeof container.removeChild === 'function'
+    ) {
+      container.removeChild(container.firstChild);
+    }
+
+    const toast = this.#document.createElement('div');
+    toast.className = `toast toast--${type}`;
+    if (typeof toast.setAttribute === 'function') {
+      toast.setAttribute('role', 'status');
+      toast.setAttribute('data-toast-type', type);
+    }
+    toast.textContent = typeof message === 'string' ? message : '';
+    container.appendChild(toast);
+
+    if (this.#toastDurationMs > 0 && typeof setTimeout === 'function') {
+      const timer = setTimeout(() => {
+        if (typeof container.removeChild === 'function') {
+          try {
+            container.removeChild(toast);
+          } catch {
+            // Abaikan jika toast sudah dihapus lebih awal
+          }
+        }
+      }, this.#toastDurationMs);
+      if (timer && typeof timer.unref === 'function') {
+        timer.unref();
       }
     }
   }
@@ -1259,9 +1692,23 @@ class PhishGuardApp {
   }
 }
 
-// Kompatibilitas browser (global) dan Node.js (untuk automated unit testing)
+// Kompatibilitas browser (global + bootstrap tunggal aman) dan Node.js
 if (typeof window !== 'undefined') {
   window.PhishGuardApp = PhishGuardApp;
+
+  if (typeof document !== 'undefined') {
+    const startBrowserApp = () => {
+      if (!window.phishGuardApp) {
+        window.phishGuardApp = PhishGuardApp.bootstrap({ document });
+      }
+    };
+
+    if (document.readyState === 'loading' && typeof document.addEventListener === 'function') {
+      document.addEventListener('DOMContentLoaded', startBrowserApp, { once: true });
+    } else {
+      startBrowserApp();
+    }
+  }
 }
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { PhishGuardApp };

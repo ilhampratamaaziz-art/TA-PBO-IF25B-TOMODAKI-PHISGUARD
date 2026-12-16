@@ -36,7 +36,12 @@ function createMockElement(tagName = 'div') {
     value: '',
     textContent: '',
     disabled: false,
+    focused: false,
+    style: {},
     children,
+    focus() {
+      el.focused = true;
+    },
     get firstChild() {
       return children[0] || null;
     },
@@ -96,15 +101,19 @@ function createFakeScannerDocument() {
     'message-input',
     'char-counter',
     'clear-btn',
+    'paste-btn',
     'scan-btn',
     'validation-alert',
     'validation-message',
     'scan-loading',
+    'scan-loading-step',
     'result-section',
+    'gauge-progress',
     'result-score-value',
     'detail-score-text',
     'result-category-badge',
     'detail-category-badge',
+    'result-heading',
     'result-summary-text',
     'detail-indicator-count',
     'indicator-count',
@@ -114,7 +123,10 @@ function createFakeScannerDocument() {
     'urls-container',
     'recommendations-list',
     'score-breakdown',
+    'rescan-btn',
+    'save-result-btn',
     'save-btn-text',
+    'toast-container',
     'stat-total',
     'stat-high-risk',
     'stat-avg-score'
@@ -123,9 +135,17 @@ function createFakeScannerDocument() {
   for (const id of ids) {
     map.set(id, createMockElement());
   }
+  map.get('gauge-progress').setAttribute('r', '54');
+
   const badge = createMockElement('span');
+  const sampleChips = ['otp', 'prize', 'threat', 'education', 'normal'].map((key) => {
+    const chip = createMockElement('button');
+    chip.setAttribute('data-sample', key);
+    return chip;
+  });
 
   return {
+    readyState: 'complete',
     getElementById(id) {
       return map.get(id) || null;
     },
@@ -134,10 +154,12 @@ function createFakeScannerDocument() {
     },
     querySelectorAll(selector) {
       if (selector === '[data-history-count]') return [badge];
+      if (selector === '.sample-chip[data-sample]') return sampleChips;
       return [];
     },
     _elements: map,
-    _badge: badge
+    _badge: badge,
+    _sampleChips: sampleChips
   };
 }
 
@@ -680,12 +702,18 @@ describe('PhishGuardApp (Application Layer)', () => {
       assert.equal(fakeDoc._elements.get('scan-btn').disabled, false);
 
       // Submit pesan berisi tag XSS <img src=x onerror=alert(1)> tetap aman (tidak masuk innerHTML)
+      // Pemindaian dari UI tidak auto-save hingga tombol Simpan Hasil diklik eksplisit
       msgInput.value =
         '<img src=x onerror=alert(1)> Akun diblokir! Kirim kode OTP ke http://192.168.1.9/login';
       form.dispatchEvent({ type: 'submit', preventDefault() {} });
 
       assert.equal(resultSection.classList.contains('is-visible'), true);
       assert.equal(validationAlert.classList.contains('is-visible'), false);
+      assert.equal(fakeDoc._elements.get('save-btn-text').textContent, 'Simpan Hasil');
+      assert.equal(domApp.getHistory().length, 0);
+
+      // Klik eksplisit tombol Simpan Hasil baru menyimpan ke riwayat & badge
+      fakeDoc._elements.get('save-result-btn').dispatchEvent({ type: 'click' });
       assert.equal(fakeDoc._elements.get('save-btn-text').textContent, 'Tersimpan');
       assert.equal(fakeDoc._badge.textContent, '1');
       assert.ok(fakeDoc._elements.get('indicators-container').children.length >= 2);
@@ -695,6 +723,337 @@ describe('PhishGuardApp (Application Layer)', () => {
         'utf8'
       );
       assert.equal(/\.innerHTML\s*=/.test(appSource), false);
+    });
+  });
+
+  describe('Integrasi Halaman Scanner UI & Bootstrap Browser (TASK #9C)', () => {
+    it('1. melakukan bootstrap browser strictly sekali per document dan mencegah inisialisasi ganda', () => {
+      const storage = createFakeStorage();
+      const fakeDoc = createFakeScannerDocument();
+      const domListeners = [];
+      fakeDoc.readyState = 'loading';
+      fakeDoc.addEventListener = (type, fn) => {
+        if (type === 'DOMContentLoaded') domListeners.push(fn);
+      };
+
+      const windowMock = {
+        localStorage: storage,
+        document: fakeDoc
+      };
+      const sandbox = {
+        window: windowMock,
+        globalThis: windowMock,
+        document: fakeDoc,
+        URL,
+        Set,
+        Map,
+        WeakMap,
+        Object,
+        Array,
+        String,
+        Number,
+        Boolean,
+        Math,
+        Date,
+        JSON,
+        RegExp,
+        Error,
+        TypeError,
+        RangeError,
+        console,
+        setTimeout
+      };
+      vm.createContext(sandbox);
+
+      const files = ['risk-calculator.js', 'detector.js', 'detection-engine.js', 'history.js', 'app.js'];
+      for (const f of files) {
+        const code = fs.readFileSync(path.join(__dirname, '..', 'program', 'js', f), 'utf8');
+        vm.runInContext(code, sandbox);
+      }
+
+      assert.equal(domListeners.length, 1);
+      // Panggil DOMContentLoaded dan bootstrap() berulang kali -> hanya satu instance terinisialisasi
+      domListeners[0]();
+      const firstInstance = windowMock.phishGuardApp;
+      assert.ok(firstInstance);
+      assert.equal(firstInstance.getState().initialized, true);
+      assert.equal(firstInstance.getState().autoSave, false);
+
+      const secondRef = windowMock.PhishGuardApp.bootstrap({ document: fakeDoc });
+      assert.equal(secondRef, firstInstance);
+      assert.equal(fakeDoc._elements.get('scanner-form').getListenerCount('submit'), 1);
+      assert.equal(fakeDoc._elements.get('save-result-btn').getListenerCount('click'), 1);
+    });
+
+    it('2. memastikan program/scanner.html memuat script dependency sesuai urutan dengan atribut defer', () => {
+      const scannerHtml = fs.readFileSync(
+        path.join(__dirname, '..', 'program', 'scanner.html'),
+        'utf8'
+      );
+      const scriptMatches = Array.from(
+        scannerHtml.matchAll(/<script\b([^>]*)src=["']([^"']+)["'][^>]*><\/script>/gi)
+      );
+
+      assert.deepEqual(
+        scriptMatches.map((m) => m[2]),
+        [
+          'js/risk-calculator.js',
+          'js/detector.js',
+          'js/detection-engine.js',
+          'js/history.js',
+          'js/app.js'
+        ]
+      );
+      for (const match of scriptMatches) {
+        assert.match(match[1], /\bdefer\b/i, `Script ${match[2]} wajib menggunakan defer`);
+      }
+    });
+
+    it('3, 4, 5, 6, 7, 8 & 15. menjalankan submit form, loading state, SVG gauge, risk badge, detail indikator aman XSS, dan reset', () => {
+      const fakeDoc = createFakeScannerDocument();
+      const history = new HistoryManager({ storage: createFakeStorage() });
+
+      let seenLoadingDuringScan = false;
+      let seenScanBtnDisabledDuringScan = false;
+      const realEngine = new DetectionEngine();
+      const spiedEngine = {
+        analyzeDetailed(msg) {
+          seenLoadingDuringScan = fakeDoc._elements.get('scan-loading').classList.contains('is-visible');
+          seenScanBtnDisabledDuringScan = fakeDoc._elements.get('scan-btn').disabled;
+          return realEngine.analyzeDetailed(msg);
+        }
+      };
+
+      const app = new PhishGuardApp({
+        detectionEngine: spiedEngine,
+        historyManager: history,
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const msgInput = fakeDoc._elements.get('message-input');
+      const form = fakeDoc._elements.get('scanner-form');
+      const gauge = fakeDoc._elements.get('gauge-progress');
+      const mainBadge = fakeDoc._elements.get('result-category-badge');
+      const detailBadge = fakeDoc._elements.get('detail-category-badge');
+      const toasts = fakeDoc._elements.get('toast-container');
+
+      msgInput.value =
+        'Akun Anda diblokir! Kirim kode OTP dan PIN ke http://paypa1-login.xyz/verify sekarang.';
+      form.dispatchEvent({ type: 'submit', preventDefault() {} });
+
+      // Loading aktif selama proses berlangsung & kembali normal sesudahnya
+      assert.equal(seenLoadingDuringScan, true);
+      assert.equal(seenScanBtnDisabledDuringScan, true);
+      assert.equal(fakeDoc._elements.get('scan-loading').classList.contains('is-visible'), false);
+      assert.equal(fakeDoc._elements.get('scan-btn').disabled, false);
+
+      // Verifikasi skor, badge, SVG gauge stroke, indikator, rekomendasi, dan URL tanpa innerHTML
+      const res = app.getLastResult();
+      assert.equal(res.score, 100);
+      assert.equal(res.categoryKey, 'critical');
+      assert.equal(fakeDoc._elements.get('result-score-value').textContent, '100');
+      assert.equal(fakeDoc._elements.get('detail-score-text').textContent, '100 / 100');
+      assert.equal(mainBadge.textContent, 'Critical Risk');
+      assert.equal(mainBadge.classList.contains('risk-badge--critical'), true);
+      assert.equal(detailBadge.getAttribute('data-risk'), 'critical');
+
+      const expectedCircumference = (2 * Math.PI * 54).toFixed(2);
+      assert.equal(gauge.style.strokeDasharray, expectedCircumference);
+      assert.equal(gauge.style.strokeDashoffset, '0.00');
+      assert.equal(gauge.getAttribute('data-score'), '100');
+
+      assert.ok(fakeDoc._elements.get('indicators-container').children.length >= 3);
+      assert.equal(fakeDoc._elements.get('urls-container').children.length, 1);
+      assert.ok(fakeDoc._elements.get('recommendations-list').children.length >= 1);
+      assert.ok(fakeDoc._elements.get('score-breakdown').children.length >= 3);
+      assert.equal(toasts.children.length >= 1, true);
+
+      // Tombol Reset (#clear-btn) membersihkan hasil, gauge, dan menonaktifkan Simpan Hasil
+      fakeDoc._elements.get('clear-btn').dispatchEvent({ type: 'click' });
+      assert.equal(msgInput.value, '');
+      assert.equal(fakeDoc._elements.get('result-section').classList.contains('is-visible'), false);
+      assert.equal(fakeDoc._elements.get('save-result-btn').disabled, true);
+      assert.equal(gauge.style.strokeDashoffset, expectedCircumference);
+      assert.equal(app.getLastResult(), null);
+    });
+
+    it('9. menangani tombol Paste clipboard berhasil, clipboard tidak tersedia, dan izin clipboard ditolak', async () => {
+      const fakeDocOk = createFakeScannerDocument();
+      const appClipboardOk = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDocOk,
+        navigator: {
+          clipboard: {
+            async readText() {
+              return 'Pesan dari clipboard: kirim OTP sekarang.';
+            }
+          }
+        },
+        toastDurationMs: 0
+      });
+      appClipboardOk.initialize();
+
+      const pasteOk = await appClipboardOk.pasteFromClipboard();
+      assert.equal(pasteOk.ok, true);
+      assert.equal(
+        fakeDocOk._elements.get('message-input').value,
+        'Pesan dari clipboard: kirim OTP sekarang.'
+      );
+      assert.match(fakeDocOk._elements.get('char-counter').textContent, /41/);
+
+      // Clipboard tidak tersedia
+      const fakeDocNoClip = createFakeScannerDocument();
+      const appNoClip = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDocNoClip,
+        navigator: null,
+        toastDurationMs: 0
+      });
+      appNoClip.initialize();
+      const noClipRes = await appNoClip.pasteFromClipboard();
+      assert.equal(noClipRes.ok, false);
+      assert.equal(noClipRes.error.code, 'CLIPBOARD_UNAVAILABLE');
+      assert.equal(fakeDocNoClip._elements.get('toast-container').children.length, 1);
+
+      // Clipboard melempar error izin
+      const appDenied = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDocNoClip,
+        navigator: {
+          clipboard: {
+            async readText() {
+              throw new Error('DOMException: Permission denied');
+            }
+          }
+        },
+        toastDurationMs: 0
+      });
+      const deniedRes = await appDenied.pasteFromClipboard();
+      assert.equal(deniedRes.ok, false);
+      assert.equal(deniedRes.error.code, 'CLIPBOARD_PERMISSION_DENIED');
+    });
+
+    it('10. mengisi textarea dan penghitung karakter ketika tombol contoh pesan (.sample-chip) diklik', () => {
+      const fakeDoc = createFakeScannerDocument();
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      for (const chip of fakeDoc._sampleChips) {
+        const key = chip.getAttribute('data-sample');
+        chip.dispatchEvent({ type: 'click' });
+
+        const filled = fakeDoc._elements.get('message-input').value;
+        assert.ok(filled.length > 10, `Sample "${key}" harus mengisi pesan non-kosong`);
+        assert.match(fakeDoc._elements.get('char-counter').textContent, /\/ 5\.000 karakter/);
+      }
+      assert.equal(app.applySampleMessage('unknown_chip'), false);
+    });
+
+    it('11 & 12. memastikan Simpan Hasil hanya menyimpan saat diklik dan mencegah penyimpanan ganda serta menangani gagal simpan', () => {
+      let allowWrite = true;
+      const baseStorage = createFakeStorage();
+      const guardedStorage = {
+        getItem: (k) => baseStorage.getItem(k),
+        setItem: (k, v) => {
+          if (!allowWrite) {
+            const err = new Error('QuotaExceededError');
+            err.name = 'QuotaExceededError';
+            throw err;
+          }
+          baseStorage.setItem(k, v);
+        },
+        removeItem: (k) => baseStorage.removeItem(k)
+      };
+
+      const fakeDoc = createFakeScannerDocument();
+      const history = new HistoryManager({ storage: guardedStorage });
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: history,
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      // Sebelum ada scan, save tidak menyimpan
+      assert.equal(app.saveLastResult().ok, false);
+      assert.equal(history.getAll().length, 0);
+
+      // Submit form scan berhasil -> BELUM tersimpan otomatis
+      fakeDoc._elements.get('message-input').value =
+        'Akun Anda akan diblokir! Segera kirim OTP ke petugas kami.';
+      fakeDoc._elements.get('scanner-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+
+      assert.equal(history.getAll().length, 0);
+      assert.equal(fakeDoc._elements.get('save-result-btn').disabled, false);
+      assert.equal(fakeDoc._elements.get('save-btn-text').textContent, 'Simpan Hasil');
+
+      // Simulasi gagal simpan pertama kali -> tombol tetap dapat dicoba lagi dan ada toast error
+      allowWrite = false;
+      fakeDoc._elements.get('save-result-btn').dispatchEvent({ type: 'click' });
+      assert.equal(history.getAll().length, 0);
+      assert.equal(app.getState().lastResultSaved, false);
+      assert.equal(fakeDoc._elements.get('save-result-btn').disabled, false);
+      assert.match(fakeDoc._elements.get('save-btn-text').textContent, /Gagal Simpan/);
+
+      // Percobaan ulang setelah storage normal -> tersimpan tepat 1 entri
+      allowWrite = true;
+      fakeDoc._elements.get('save-result-btn').dispatchEvent({ type: 'click' });
+      assert.equal(history.getAll().length, 1);
+      assert.equal(app.getState().lastResultSaved, true);
+      assert.equal(fakeDoc._elements.get('save-result-btn').disabled, true);
+      assert.equal(fakeDoc._elements.get('save-btn-text').textContent, 'Tersimpan');
+
+      // Klik ulang / panggil saveLastResult() ke-2 pada hasil yang sama -> dicegah
+      const dupSave = app.saveLastResult();
+      assert.equal(dupSave.ok, false);
+      assert.equal(dupSave.alreadySaved, true);
+      assert.equal(history.getAll().length, 1);
+    });
+
+    it('13 & 14. menampilkan error validasi maupun error engine ke UI dan menonaktifkan simpan hasil gagal', () => {
+      const fakeDoc = createFakeScannerDocument();
+      const history = new HistoryManager({ storage: createFakeStorage() });
+      const throwingEngine = {
+        analyzeDetailed() {
+          throw new Error('Fatal crash D:\\secret\\path');
+        }
+      };
+
+      const app = new PhishGuardApp({
+        detectionEngine: throwingEngine,
+        historyManager: history,
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      // 1. Error validasi input kosong via submit form
+      fakeDoc._elements.get('message-input').value = '';
+      fakeDoc._elements.get('scanner-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+      assert.equal(fakeDoc._elements.get('validation-alert').classList.contains('is-visible'), true);
+      assert.ok(fakeDoc._elements.get('validation-message').textContent.length > 0);
+      assert.equal(fakeDoc._elements.get('save-result-btn').disabled, true);
+
+      // 2. Error exception engine via submit form
+      fakeDoc._elements.get('message-input').value = 'Pesan valid yang memicu error engine';
+      fakeDoc._elements.get('scanner-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+      assert.equal(fakeDoc._elements.get('validation-alert').classList.contains('is-visible'), true);
+      assert.equal(fakeDoc._elements.get('validation-message').textContent.includes('secret'), false);
+      assert.equal(fakeDoc._elements.get('scan-loading').classList.contains('is-visible'), false);
+      assert.equal(fakeDoc._elements.get('save-result-btn').disabled, true);
+      assert.equal(app.saveLastResult().ok, false);
+      assert.equal(history.getAll().length, 0);
     });
   });
 });
