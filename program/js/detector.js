@@ -1609,7 +1609,9 @@ class URLDetector extends BaseDetector {
  * 5. ScamDetector (Turunan BaseDetector)
  * Mendeteksi pola penipuan dan rekayasa sosial secara kontekstual
  * berdasarkan arsitektur rule yang terenkapsulasi dan ekstensibel.
- * Tahap aktif: Account Threat Detection (ancaman blokir/nonaktif/tutup/beku/henti/batas akun).
+ * Tahap aktif:
+ * - Account Threat Detection (account_threat)
+ * - Fake Prize & Lottery Detection (fake_prize)
  */
 class ScamDetector extends BaseDetector {
   static #DESCRIPTIVE_SCAM_EDUCATION_PATTERNS = [
@@ -1638,6 +1640,30 @@ class ScamDetector extends BaseDetector {
     /\b(?:verify|confirm|update|secure)\s+(?:your\s+)?account[\s\S]{0,40}\b(?:avoid|prevent|before)\s+(?:suspension|blocking|closure|deactivation|termination|restriction)\b/i,
     /\b(?:unless\s+you\s+(?:verify|confirm|update)|if\s+you\s+do\s+not\s+(?:verify|confirm|update))[\s\S]{0,45}\b(?:account|access)\s+(?:will\s+be|may\s+be)\s+(?:blocked|suspended|deactivated|closed|frozen|restricted|terminated)\b/i
   ];
+
+  static #PRIZE_EDUCATIONAL_OR_OFFICIAL_PATTERNS = [
+    /\b(?:cara\s+(?:mengenali|menghindari|membedakan)|waspadai|waspada|hati-hati|ciri(?:-ciri)?|edukasi|tips)\b[\s\S]{0,40}\b(?:undian|hadiah|giveaway|lotre|pemenang|palsu)\b/i,
+    /\b(?:penipuan|scam|phishing|oknum)\b[\s\S]{0,40}\b(?:mengatasnamakan|berkedok|modus)\b[\s\S]{0,35}\b(?:hadiah|undian|giveaway|pemenang|lotre)\b/i,
+    /\b(?:pemenang(?:\s+(?:lomba|undian|giveaway|kompetisi))?\s+(?:akan|sudah|telah)\s+diumumkan|program\s+(?:giveaway|undian|lomba)\s+(?:telah|sudah)\s+(?:selesai|berakhir|ditutup)|(?:giveaway|contest)\s+(?:has\s+ended|winners?\s+(?:have\s+been|will\s+be)\s+announced))\b/i
+  ];
+
+  static #PRIZE_NEGATED_WIN_PATTERN =
+    /\b(?:saya|aku|kami|kita|anda|i|we|you)\s+(?:tidak|tak|belum|bukan|did\s+not|didn't|haven't|have\s+not)\s+(?:memenangkan|menang|terpilih|mendapatkan|win|won|selected)\b[\s\S]{0,35}\b(?:hadiah|undian|giveaway|lotre|lomba|prize|lottery|reward)\b/i;
+
+  static #FAKE_PRIZE_PATTERNS = [
+    /\b(?:selamat|congratulations|congrats)[\s,!.:-]+(?:anda|bapak\/ibu|kakak|saudara|nomor(?:\s+(?:hp|wa|whatsapp|telepon|anda))?|akun(?:\s+anda)?|id(?:\s+anda)?|you(?:'ve|'re|\s+have|\s+are)?)\b[\s\S]{0,45}\b(?:terpilih|dipilih|menang|memenangkan|menjadi\s+pemenang|berhak\s+(?:atas|mendapatkan)|mendapatkan\s+hadiah|mendapat\s+hadiah|won|winner|selected)\b/i,
+    /\b(?:nomor(?:\s+(?:hp|telepon|wa|whatsapp|anda))?|akun(?:\s+anda)?|id\s+pelanggan|your\s+(?:phone\s+)?number|your\s+account)\s+(?:resmi\s+)?(?:telah\s+|sudah\s+|berhasil\s+|dinyatakan\s+)?(?:terpilih|dipilih|ditetapkan|terdaftar|selected|chosen)\s+(?:sebagai|menjadi|as(?:\s+the)?)\s+(?:(?:salah\s+satu\s+)?(?:lucky\s+)?)?(?:pemenang|juara|winner)\b/i,
+    /\b(?:pemenang\s+(?:utama\s+)?(?:undian|gebyar|hadiah|giveaway|kupon|lotre|dana\s+kaget)|hadiah\s+uang\s+tunai|cek\s+tunai|undian\s+berhadiah\s+(?:uang|tunai|rp|juta|miliar)|saldo\s+(?:gratis|kaget)|kode\s+pin\s+pemenang|(?:cash\s+prize|lottery\s+winner|grand\s+prize\s+winner|you\s+(?:have\s+|'ve\s+)?won\s+(?:a|an|the|our|this|\$|rp|usd)))\b/i,
+    /\b(?:segera|harus|wajib|silakan|buruan|immediately|urgently|hurry)\s+(?:untuk\s+)?(?:klaim|mengklaim|ambil|mengambil|konfirmasi|cairkan|mencairkan|claim|redeem|collect)\s+(?:(?:your|the|this)\s+)?(?:hadiah|bonus|saldo|voucher|giveaway|dana\s+kaget|prize|reward|winnings)\b|\b(?:klaim|mengklaim|claim)\s+(?:(?:your|the|this)\s+)?(?:hadiah|bonus|giveaway|prize|reward|winnings)\b[\s\S]{0,40}\b(?:segera|hari\s+ini|sekarang|batas\s+waktu|sebelum\s+(?:hangus|dibatalkan|kadaluarsa)|today|now|before\s+(?:it\s+)?expires?)\b/i,
+    /\b(?:biaya\s+(?:admin(?:istrasi)?|pajak\s+hadiah|pencairan|pengiriman\s+hadiah|penebusan|registrasi\s+hadiah)|pajak\s+(?:pemenang|hadiah)|tebus\s+hadiah|(?:admin|processing|clearance|handling)\s+fee)\b[\s\S]{0,45}\b(?:hadiah|undian|giveaway|pemenang|pencairan|prize|reward|lottery|winnings)\b|\b(?:hadiah|undian|giveaway|pemenang|prize|reward|lottery)\b[\s\S]{0,45}\b(?:biaya\s+(?:admin(?:istrasi)?|pajak|pencairan|pengiriman|aktivasi)|transfer\s+(?:biaya|dana|uang)|bayar\s+(?:biaya|pajak|ongkir)|(?:admin|processing|clearance)\s+fee|pay\s+(?:a\s+)?fee)\b/i,
+    /\b(?:kirim(?:kan)?|isi|lengkapi|unggah|upload|serahkan|submit|provide|send)\b[\s\S]{0,45}\b(?:foto\s+ktp|ktp|nik|rekening|data\s+(?:diri|pribadi)|alamat\s+lengkap|pin|otp|personal\s+(?:details|info(?:rmation)?)|bank\s+account|id\s+card)\b[\s\S]{0,45}\b(?:klaim|mengklaim|pencairan|penerimaan|ambil|claim|receive)\s+(?:hadiah|undian|giveaway|prize|reward|winnings)\b/i
+  ];
+
+  static #PRIZE_CONTEXT_CUE_PATTERN =
+    /\b(?:hadiah|undian|giveaway|lotre|gebyar|dana\s+kaget|prize|lottery|winnings)\b/i;
+
+  static #PRIZE_COERCIVE_DEMAND_PATTERN =
+    /\b(?:klaim|mengklaim|pencairan|cairkan|biaya\s+admin(?:istrasi)?|pajak\s+hadiah|foto\s+ktp|nik|data\s+(?:diri|pribadi)|rekening|claim\s+(?:now|your\s+prize)|processing\s+fee|admin\s+fee|personal\s+details)\b/i;
 
   #rules;
 
@@ -1668,7 +1694,10 @@ class ScamDetector extends BaseDetector {
    * @returns {Array<Object>}
    */
   static #createDefaultRules() {
-    return [ScamDetector.#createAccountThreatRule()];
+    return [
+      ScamDetector.#createAccountThreatRule(),
+      ScamDetector.#createFakePrizeRule()
+    ];
   }
 
   /**
@@ -1724,6 +1753,77 @@ class ScamDetector extends BaseDetector {
     const isNegatedReassurance = ScamDetector.#NEGATED_THREAT_REASSURANCE_PATTERN.test(sentence);
     const hasCoercionCondition = ScamDetector.#CONDITIONAL_COERCION_PATTERN.test(sentence);
     return isNegatedReassurance && !hasCoercionCondition;
+  }
+
+  /**
+   * Rule deteksi penipuan hadiah palsu, undian fiktif, dan klaim kemenangan palsu (ID & EN).
+   * @returns {Object}
+   */
+  static #createFakePrizeRule() {
+    return {
+      id: 'fake_prize',
+      name: 'Penipuan Hadiah dan Undian Palsu',
+      category: 'Hadiah Palsu',
+      severity: 'High',
+      weight: 24,
+      description:
+        'Pesan mengklaim kemenangan hadiah atau undian fiktif yang disertai desakan klaim, permintaan biaya administrasi, atau pengumpulan data pribadi.',
+      reason:
+        'Terdeteksi pola klaim kemenangan hadiah/undian/giveaway palsu disertai konteks ajakan klaim, biaya pencairan, atau permintaan data.',
+      recommendation:
+        'Pastikan Anda benar-benar mengikuti program tersebut. Cek pengumuman hanya melalui situs atau akun resmi penyelenggara dan jangan membayar biaya apa pun untuk menerima hadiah.',
+      match(sentences) {
+        const eligibleSentences = sentences.filter(
+          (sentence) => !ScamDetector.#isEducationalOrBenignPrizeSentence(sentence)
+        );
+        if (eligibleSentences.length === 0) {
+          return null;
+        }
+
+        for (const sentence of eligibleSentences) {
+          if (ScamDetector.#FAKE_PRIZE_PATTERNS.some((pattern) => pattern.test(sentence))) {
+            return sentence;
+          }
+        }
+
+        // Evaluasi kombinasi multi-kalimat: satu kalimat menyebut hadiah/undian,
+        // kalimat lain menuntut pencairan, biaya admin, atau data pribadi.
+        if (eligibleSentences.length >= 2) {
+          const prizeSentence = eligibleSentences.find((s) =>
+            ScamDetector.#PRIZE_CONTEXT_CUE_PATTERN.test(s)
+          );
+          const demandSentence = eligibleSentences.find(
+            (s) => s !== prizeSentence && ScamDetector.#PRIZE_COERCIVE_DEMAND_PATTERN.test(s)
+          );
+          if (prizeSentence && demandSentence) {
+            return demandSentence;
+          }
+        }
+
+        return null;
+      }
+    };
+  }
+
+  /**
+   * Mengenali kalimat edukasi, berita/pengumuman resmi pasif, atau penyangkalan kemenangan
+   * agar tidak memicu false positive pada rule fake_prize.
+   * @param {string} sentence
+   * @returns {boolean}
+   */
+  static #isEducationalOrBenignPrizeSentence(sentence) {
+    if (ScamDetector.#DIRECT_SOLICITATION_OR_URL_PATTERN.test(sentence)) {
+      return false;
+    }
+
+    const isDescriptive = ScamDetector.#PRIZE_EDUCATIONAL_OR_OFFICIAL_PATTERNS.some((re) =>
+      re.test(sentence)
+    );
+    if (isDescriptive) {
+      return true;
+    }
+
+    return ScamDetector.#PRIZE_NEGATED_WIN_PATTERN.test(sentence);
   }
 
   /**

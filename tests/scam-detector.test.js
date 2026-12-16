@@ -25,7 +25,7 @@ describe('ScamDetector (Foundation — TASK #7A)', () => {
       assert.equal(detector.getCategory(), 'Pola Rekayasa Sosial');
       assert.ok(detector.getDescription().length > 0);
       assert.equal(detector.getMaxLength(), BaseDetector.DEFAULT_MAX_LENGTH);
-      assert.deepEqual(detector.getRegisteredRuleIds(), ['account_threat']);
+      assert.deepEqual(detector.getRegisteredRuleIds(), ['account_threat', 'fake_prize']);
       assert.deepEqual(new ScamDetector({ rules: [] }).getRegisteredRuleIds(), []);
     });
 
@@ -34,7 +34,7 @@ describe('ScamDetector (Foundation — TASK #7A)', () => {
       const ids = detector.getRegisteredRuleIds();
       ids.push('injected_rule');
 
-      assert.deepEqual(detector.getRegisteredRuleIds(), ['account_threat']);
+      assert.deepEqual(detector.getRegisteredRuleIds(), ['account_threat', 'fake_prize']);
       assert.throws(() => new ScamDetector({ rules: 'bukan-array' }), TypeError);
       assert.throws(() => new ScamDetector({ rules: [null] }), TypeError);
       assert.throws(() => new ScamDetector({ rules: [{ id: '' }] }), TypeError);
@@ -68,7 +68,8 @@ describe('ScamDetector (Foundation — TASK #7A)', () => {
 
   describe('Hasil Deteksi Kosong pada Tahap Fondasi', () => {
     it('mengembalikan array indikator kosong sebelum pola scam spesifik ditambahkan', () => {
-      const detector = new ScamDetector();
+      const emptyRuleDetector = new ScamDetector({ rules: [] });
+      const defaultDetector = new ScamDetector();
 
       const sampleMessages = [
         'Halo Rina, besok jadi diskusi tugas PBO jam 10 pagi di perpustakaan?',
@@ -77,10 +78,14 @@ describe('ScamDetector (Foundation — TASK #7A)', () => {
       ];
 
       for (const msg of sampleMessages) {
-        const result = detector.execute(msg);
+        const result = emptyRuleDetector.execute(msg);
         assert.equal(Array.isArray(result), true);
         assert.deepEqual(result, []);
       }
+
+      // Pesan percakapan normal dan pola transfer umum (belum aktif) tetap kosong di defaultDetector
+      assert.deepEqual(defaultDetector.execute(sampleMessages[0]), []);
+      assert.deepEqual(defaultDetector.execute(sampleMessages[2]), []);
     });
   });
 
@@ -413,5 +418,228 @@ describe('ScamDetector — Account Threat Detection (TASK #7B)', () => {
       scoreBreakdown: calc.breakdown
     });
     assert.equal(ScanResult.fromJSON(scanResult.toJSON()).score, 26);
+  });
+});
+
+describe('ScamDetector — Fake Prize & Lottery Detection (TASK #7C)', () => {
+  it('1. mendeteksi klaim hadiah uang tunai palsu tanpa dasar jelas', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Selamat! Anda memenangkan hadiah uang tunai Rp50.000.000 dari program tahunan.',
+      'Selamat Anda berhak mendapatkan cek tunai dan saldo gratis hari ini.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'fake_prize'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('2. mendeteksi nomor telepon atau akun yang disebut terpilih sebagai pemenang undian', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Nomor HP Anda telah terpilih sebagai pemenang utama undian gebyar berhadiah!',
+      'Selamat, akun Anda resmi ditetapkan menjadi pemenang undian berhadiah Rp25 juta.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'fake_prize'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('3. mendeteksi undian atau giveaway fiktif yang mengarah ke klaim palsu', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Selamat Anda menjadi pemenang giveaway DANA Kaget! Segera klaim hadiah sekarang.',
+      'Kupon undian berhadiah uang Rp100 juta memilih nomor WhatsApp Anda sebagai pemenang.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'fake_prize'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('4. mendeteksi desakan untuk segera mengklaim hadiah sebelum hangus', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Segera klaim hadiah Anda hari ini sebelum hangus dan dibatalkan.',
+      'Harap buruan ambil voucher hadiah Anda, batas waktu klaim hanya sampai hari ini!'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'fake_prize'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('5. mendeteksi permintaan biaya administrasi atau pajak untuk mencairkan hadiah', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Untuk pencairan hadiah undian, silakan transfer biaya administrasi Rp250.000 ke rekening panitia.',
+      'Pemenang giveaway wajib bayar pajak hadiah terlebih dahulu agar hadiah segera dikirim.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'fake_prize'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('6. mendeteksi permintaan data pribadi untuk proses klaim hadiah', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Kirimkan foto KTP, NIK, dan nomor rekening Anda untuk proses klaim hadiah undian.',
+      'Silakan lengkapi data pribadi dan nama ibu kandung Anda untuk pencairan hadiah.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'fake_prize'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('7. mendeteksi variasi penipuan hadiah dan lotre berbahasa Inggris sederhana', () => {
+    const detector = new ScamDetector();
+    const englishCases = [
+      'Congratulations! Your phone number has been selected as the lucky winner of a $10,000 cash prize.',
+      'You have won our exclusive giveaway! Immediately claim your reward before it expires.',
+      'Please pay a small processing fee to release your lottery winnings today.'
+    ];
+
+    for (const msg of englishCases) {
+      const res = detector.execute(msg);
+      assert.equal(
+        res.some((i) => i.id === 'fake_prize'),
+        true,
+        `Gagal deteksi bahasa Inggris: "${msg}"`
+      );
+    }
+  });
+
+  it('8. mendeteksi penipuan hadiah multi-kalimat dan mengombinasikan dengan account_threat', () => {
+    const detector = new ScamDetector();
+
+    const multiSentencePrize =
+      'Program apresiasi pelanggan kami mengadakan pembagian hadiah akhir tahun.\nHarap kirim foto KTP dan biaya administrasi untuk pencairan klaim sekarang.';
+    const res1 = detector.execute(multiSentencePrize);
+    assert.equal(res1.some((i) => i.id === 'fake_prize'), true);
+
+    const combinedScam =
+      'Selamat! Nomor HP Anda terpilih sebagai pemenang undian hadiah uang tunai.\nSegera klaim hari ini atau akun Anda akan diblokir permanen.';
+    const res2 = detector.execute(combinedScam);
+    const ids = res2.map((i) => i.id).sort();
+    assert.deepEqual(ids, ['account_threat', 'fake_prize']);
+  });
+
+  it('9. mencegah false positive pada pesan edukasi mengenai penipuan hadiah', () => {
+    const detector = new ScamDetector();
+    const eduCases = [
+      'Waspadai penipuan yang mengatasnamakan undian berhadiah.',
+      'Cara mengenali giveaway palsu di media sosial.',
+      'Tips keamanan: jangan mudah percaya klaim pemenang hadiah dadakan.'
+    ];
+
+    for (const msg of eduCases) {
+      assert.deepEqual(
+        detector.execute(msg),
+        [],
+        `Pesan edukasi seharusnya tidak memicu fake_prize: "${msg}"`
+      );
+    }
+  });
+
+  it('10. mencegah false positive pada pengumuman resmi dan percakapan normal tentang hadiah', () => {
+    const detector = new ScamDetector();
+    const officialAndNormal = [
+      'Pemenang lomba akan diumumkan melalui website resmi.',
+      'Program giveaway telah selesai dan pemenang sudah diumumkan.',
+      'Saya baru membeli hadiah ulang tahun untuk adik di toko buku.',
+      'Selamat kepada tim kampus yang berhasil menang lomba debat nasional.'
+    ];
+
+    for (const msg of officialAndNormal) {
+      assert.deepEqual(
+        detector.execute(msg),
+        [],
+        `Pengumuman resmi / percakapan normal tidak boleh memicu indikator: "${msg}"`
+      );
+    }
+  });
+
+  it('11. mencegah false positive pada pernyataan penyangkalan (negatif)', () => {
+    const detector = new ScamDetector();
+    const negativeCases = [
+      'Saya tidak memenangkan undian tersebut.',
+      'Kami belum mendapatkan hadiah apa pun dari lomba kemarin.',
+      'I did not win the lottery giveaway last week.'
+    ];
+
+    for (const msg of negativeCases) {
+      assert.deepEqual(
+        detector.execute(msg),
+        [],
+        `Pernyataan negatif seharusnya tidak memicu indikator: "${msg}"`
+      );
+    }
+  });
+
+  it('12. memastikan rule account_threat tetap bekerja bersama fake_prize tanpa regresi', () => {
+    const detector = new ScamDetector();
+    const threatOnly = 'Akses akun Anda akan dihentikan jika tidak melakukan verifikasi.';
+    const res = detector.execute(threatOnly);
+
+    assert.equal(res.length, 1);
+    assert.equal(res[0].id, 'account_threat');
+  });
+
+  it('13. memvalidasi struktur lengkap indikator fake_prize dan integrasi RiskCalculator & ScanResult', () => {
+    const detector = new ScamDetector();
+    const message =
+      'Selamat! Nomor HP Anda terpilih sebagai pemenang undian berhadiah Rp25.000.000. Segera klaim hadiah hari ini.';
+    const indicators = detector.execute(message);
+
+    assert.equal(indicators.length, 1);
+    const ind = indicators[0];
+
+    const requiredKeys = [
+      'id',
+      'name',
+      'category',
+      'detector',
+      'severity',
+      'weight',
+      'description',
+      'reason',
+      'evidence',
+      'recommendation'
+    ];
+    for (const key of requiredKeys) {
+      assert.ok(Object.prototype.hasOwnProperty.call(ind, key), `Field "${key}" wajib ada`);
+    }
+
+    assert.equal(ind.id, 'fake_prize');
+    assert.equal(ind.name, 'Penipuan Hadiah dan Undian Palsu');
+    assert.equal(ind.category, 'Hadiah Palsu');
+    assert.equal(ind.detector, 'ScamDetector');
+    assert.equal(ind.severity, 'High');
+    assert.equal(ind.weight, 24);
+
+    const calc = new RiskCalculator().calculate(indicators);
+    assert.equal(calc.score, 24);
+    assert.equal(calc.riskLevel, 'Low');
+
+    const scanResult = new ScanResult({
+      message,
+      score: calc.score,
+      category: calc.category,
+      categoryKey: calc.categoryKey,
+      summary: calc.summary,
+      indicators,
+      recommendations: indicators.map((i) => i.recommendation),
+      scoreBreakdown: calc.breakdown
+    });
+    assert.equal(ScanResult.fromJSON(scanResult.toJSON()).score, 24);
   });
 });
