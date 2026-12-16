@@ -1,1 +1,26 @@
+Set-Content -Path "program/css/style.css" -Encoding UTF8 -Value @'
+/* ==========================================================================
+   PhishGuard — Dark Mode Cybersecurity Design System
+   Color System:
+     Background:       #070D1A
+     Surface:          #101B2E
+     Elevated Surface: #16243A
+     Primary Blue:     #2563EB
+     Electric Blue:    #00B8FF
+     Primary Text:     #F8FAFC
+     Secondary Text:   #94A3B8
+     Danger:           #EF4444
+     Warning:          #F59E0B
+     Success:          #22C55E
+   ========================================================================== */
 
+:root {
+  color-scheme: dark;
+
+  /* Core Dark Palette */
+  --color-bg: #070D1A;
+  --color-bg-deep: #050914;
+  --color-surface: #101B2E;
+  --color-surface-elevated: #16243A;
+  --color-surface-hover: #1C2D48;
+'@
