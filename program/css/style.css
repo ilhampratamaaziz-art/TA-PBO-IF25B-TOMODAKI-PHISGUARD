@@ -569,3 +569,31 @@ select {
   font-weight: 700;
   color: var(--color-text);
 }
+
+.demo-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.demo-tab {
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, border-color var(--dur-fast) ease, transform var(--dur-fast) var(--ease-out);
+}
+
+.demo-tab:active {
+  transform: scale(0.96);
+}
+
+.demo-tab.active {
+  background-color: var(--color-primary);
+  border-color: var(--color-electric);
+  color: var(--color-text);
+}
