@@ -1612,6 +1612,7 @@ class URLDetector extends BaseDetector {
  * Tahap aktif:
  * - Account Threat Detection (account_threat)
  * - Fake Prize & Lottery Detection (fake_prize)
+ * - Money Transfer Scam Detection (money_transfer)
  */
 class ScamDetector extends BaseDetector {
   static #DESCRIPTIVE_SCAM_EDUCATION_PATTERNS = [
@@ -1655,7 +1656,7 @@ class ScamDetector extends BaseDetector {
     /\b(?:nomor(?:\s+(?:hp|telepon|wa|whatsapp|anda))?|akun(?:\s+anda)?|id\s+pelanggan|your\s+(?:phone\s+)?number|your\s+account)\s+(?:resmi\s+)?(?:telah\s+|sudah\s+|berhasil\s+|dinyatakan\s+)?(?:terpilih|dipilih|ditetapkan|terdaftar|selected|chosen)\s+(?:sebagai|menjadi|as(?:\s+the)?)\s+(?:(?:salah\s+satu\s+)?(?:lucky\s+)?)?(?:pemenang|juara|winner)\b/i,
     /\b(?:pemenang\s+(?:utama\s+)?(?:undian|gebyar|hadiah|giveaway|kupon|lotre|dana\s+kaget)|hadiah\s+uang\s+tunai|cek\s+tunai|undian\s+berhadiah\s+(?:uang|tunai|rp|juta|miliar)|saldo\s+(?:gratis|kaget)|kode\s+pin\s+pemenang|(?:cash\s+prize|lottery\s+winner|grand\s+prize\s+winner|you\s+(?:have\s+|'ve\s+)?won\s+(?:a|an|the|our|this|\$|rp|usd)))\b/i,
     /\b(?:segera|harus|wajib|silakan|buruan|immediately|urgently|hurry)\s+(?:untuk\s+)?(?:klaim|mengklaim|ambil|mengambil|konfirmasi|cairkan|mencairkan|claim|redeem|collect)\s+(?:(?:your|the|this)\s+)?(?:hadiah|bonus|saldo|voucher|giveaway|dana\s+kaget|prize|reward|winnings)\b|\b(?:klaim|mengklaim|claim)\s+(?:(?:your|the|this)\s+)?(?:hadiah|bonus|giveaway|prize|reward|winnings)\b[\s\S]{0,40}\b(?:segera|hari\s+ini|sekarang|batas\s+waktu|sebelum\s+(?:hangus|dibatalkan|kadaluarsa)|today|now|before\s+(?:it\s+)?expires?)\b/i,
-    /\b(?:biaya\s+(?:admin(?:istrasi)?|pajak\s+hadiah|pencairan|pengiriman\s+hadiah|penebusan|registrasi\s+hadiah)|pajak\s+(?:pemenang|hadiah)|tebus\s+hadiah|(?:admin|processing|clearance|handling)\s+fee)\b[\s\S]{0,45}\b(?:hadiah|undian|giveaway|pemenang|pencairan|prize|reward|lottery|winnings)\b|\b(?:hadiah|undian|giveaway|pemenang|prize|reward|lottery)\b[\s\S]{0,45}\b(?:biaya\s+(?:admin(?:istrasi)?|pajak|pencairan|pengiriman|aktivasi)|transfer\s+(?:biaya|dana|uang)|bayar\s+(?:biaya|pajak|ongkir)|(?:admin|processing|clearance)\s+fee|pay\s+(?:a\s+)?fee)\b/i,
+    /\b(?:biaya\s+(?:admin(?:istrasi)?|pajak\s+hadiah|pencairan|pengiriman\s+hadiah|penebusan|registrasi\s+hadiah)|pajak\s+(?:pemenang|hadiah)|tebus\s+hadiah|(?:admin|processing|clearance|handling)\s+fee)\b[\s\S]{0,45}\b(?:hadiah|undian|giveaway|pemenang|lotre|prize|reward|lottery|winnings)\b|\b(?:hadiah|undian|giveaway|pemenang|lotre|prize|reward|lottery)\b[\s\S]{0,45}\b(?:biaya\s+(?:admin(?:istrasi)?|pajak|pencairan|pengiriman|aktivasi)|transfer\s+(?:biaya|dana|uang)|bayar\s+(?:biaya|pajak|ongkir)|(?:admin|processing|clearance)\s+fee|pay\s+(?:a\s+)?fee)\b/i,
     /\b(?:kirim(?:kan)?|isi|lengkapi|unggah|upload|serahkan|submit|provide|send)\b[\s\S]{0,45}\b(?:foto\s+ktp|ktp|nik|rekening|data\s+(?:diri|pribadi)|alamat\s+lengkap|pin|otp|personal\s+(?:details|info(?:rmation)?)|bank\s+account|id\s+card)\b[\s\S]{0,45}\b(?:klaim|mengklaim|pencairan|penerimaan|ambil|claim|receive)\s+(?:hadiah|undian|giveaway|prize|reward|winnings)\b/i
   ];
 
@@ -1664,6 +1665,32 @@ class ScamDetector extends BaseDetector {
 
   static #PRIZE_COERCIVE_DEMAND_PATTERN =
     /\b(?:klaim|mengklaim|pencairan|cairkan|biaya\s+admin(?:istrasi)?|pajak\s+hadiah|foto\s+ktp|nik|data\s+(?:diri|pribadi)|rekening|claim\s+(?:now|your\s+prize)|processing\s+fee|admin\s+fee|personal\s+details)\b/i;
+
+  static #TRANSFER_EDUCATIONAL_OR_BENIGN_PATTERNS = [
+    /\bjangan\s+(?:pernah\s+)?(?:men)?(?:transfer|bayar|kirim(?:kan)?\s+(?:uang|dana|biaya|saldo))\b/i,
+    /\b(?:waspada|waspadai|hindari|hati-hati|awas|never|do\s+not|don't)\b[\s\S]{0,35}\b(?:(?:men)?transfer|pembayaran|biaya\s+admin|penipu|scammer|send\s+money|wire\s+funds)\b/i,
+    /\b(?:saya|aku|kami)\s+(?:baru\s+saja|sudah|telah|barusan|kemarin|tadi)\s+(?:men)?(?:transfer|kirim\s+uang|bayar|membayar)\b/i,
+    /\b(?:pastikan|periksa|cek\s+ulang)\s+(?:nomor\s+)?rekening\s+(?:sudah\s+|telah\s+)?benar\s+sebelum\b/i,
+    /\bbiaya\s+admin(?:istrasi)?\s+(?:tercantum|tertera|diatur|dijelaskan|dapat\s+dilihat)\s+(?:dalam|pada|di)\s+(?:dokumen|peraturan|ketentuan|halaman|situs)\s+resmi\b/i
+  ];
+
+  static #TRANSFER_COMPLETED_RECEIPT_PATTERN =
+    /\b(?:pembayaran|transaksi|transfer)\b[\s\S]{0,35}\b(?:berhasil\s+dilakukan|berhasil\s+diproses|telah\s+diterima|sudah\s+lunas|sukses)\b|\b(?:bank\s+has\s+successfully\s+processed|successfully\s+processed\s+your\s+payment|payment\s+(?:has\s+been\s+)?(?:received|completed))\b/i;
+
+  static #MONEY_TRANSFER_PATTERNS = [
+    /\b(?:segera|harap|mohon|wajib|silakan|harus|tolong|diminta|untuk|agar|please|must|need\s+to|pay)\b[\s\S]{0,40}\b(?:biaya\s+(?:admin(?:istrasi)?|aktivasi(?:\s+akun)?|verifikasi(?:\s+akun)?|pencairan(?:\s+dana)?|pembukaan\s+blokir|registrasi\s+ulang|pajak(?:\s+(?:hadiah|pencairan|transaksi))?|materai|provisi|tebus|jaminan)|pajak\s+(?:palsu|pencairan|hadiah|bea\s+cukai)|(?:admin(?:istration)?|activation|verification|disbursement|release|processing|tax|clearance)\s+fee)\b/i,
+    /\b(?:biaya\s+(?:admin(?:istrasi)?|aktivasi(?:\s+akun)?|verifikasi(?:\s+akun)?|pencairan(?:\s+dana)?|pembukaan\s+blokir|registrasi\s+ulang|pajak(?:\s+hadiah|pencairan)?|jaminan)|pajak\s+(?:hadiah|pencairan)|(?:admin(?:istration)?|activation|verification|disbursement|release|tax|clearance)\s+fee)\b[\s\S]{0,45}\b(?:ke\s+(?:nomor\s+)?rekening|via\s+(?:dana|ovo|gopay|shopeepay|transfer|e-?wallet)|sebesar|rp\.?\s*\d|\$\s*\d|transfer|bayar|lunasi|kirim(?:kan)?|segera|maksimal|hari\s+ini|pay|send|within\s+\d+)\b/i,
+    /\b(?:segera|harap|mohon|wajib|silakan|tolong|cukup|harus|buruan|please|kindly|must|immediately)?\s*(?:(?:men)?transfer|kirim(?:kan)?|setor(?:kan)?|top\s*up|bayar|lunasi|send|wire|remit)\s+(?:uang|dana|saldo|biaya|nominal|pembayaran|denda|jaminan|rp\.?\s*\d|\$\s*\d|money|funds|payment)?[\w\s.,:/-]{0,35}?\b(?:ke\s+(?:nomor\s+)?rekening|ke\s+(?:no\.?\s*)?(?:rek|rekening)|(?:ke|melalui|via)\s+(?:akun\s+|nomor\s+|no\.?\s*)?(?:dana|ovo|gopay|shopeepay|linkaja|dompet\s+digital|e-?wallet)|to\s+(?:this\s+|the\s+)?(?:bank\s+)?account|via\s+(?:e-?wallet|digital\s+wallet))\b/i,
+    /\b(?:segera|harap|mohon|wajib|harus|buruan|immediately|urgently|must)\s+(?:(?:men)?transfer|bayar|membayar|lunasi|melunasi|kirim(?:kan)?\s+(?:uang|dana|biaya)|pay|send\s+(?:money|funds|payment))\b[\s\S]{0,50}\b(?:dalam\s+(?:waktu\s+)?(?:\d+\s*x\s*)?\d+\s*(?:jam|menit|hari)|maksimal\s+hari\s+ini|sebelum\s+(?:pukul|jam|tanggal|batas\s+waktu|berakhir)|batas\s+waktu|1\s*x\s*24\s*jam|hari\s+ini\s+juga|within\s+\d+\s*(?:hours?|minutes?|days?)|before\s+(?:the\s+)?deadline|today)\b/i,
+    /\b(?:(?:men)?transfer|kirim(?:kan)?|bayar|setor(?:kan)?|pay|send)\s+(?:uang|dana|biaya|deposit|jaminan|sejumlah|rp\.?\s*\d|\$\s*\d|money|funds|fee)?[\s\S]{0,45}\b(?:agar\s+(?:tidak|terhindar|bisa\s+cair|dana\s+cair|akun\s+aktif)|supaya\s+(?:tidak|bisa\s+cair)|untuk\s+(?:menghindari|pembukaan\s+blokir|pencairan\s+dana|mengaktifkan\s+(?:kembali\s+)?akun|mendapatkan\s+(?:bonus|keuntungan))|to\s+(?:avoid|prevent|unlock|release|claim))\b/i,
+    /\b(?:pinjam\s+(?:uang|dana|duit)\s+(?:sebentar|dulu)|tolong\s+transfer\s+dulu[\s\S]{0,30}(?:nanti|besok|sore)\s+(?:saya\s+)?(?:ganti|kembalikan))\b/i
+  ];
+
+  static #TRANSFER_FEE_OR_TARGET_CUE_PATTERN =
+    /\b(?:biaya\s+(?:admin(?:istrasi)?|aktivasi|verifikasi|pencairan)|pajak\s+(?:hadiah|pencairan)|nomor\s+rekening|(?:akun|nomor)\s+(?:dana|ovo|gopay|shopeepay|dompet\s+digital|e-?wallet)|bank\s+account|processing\s+fee)\b/i;
+
+  static #TRANSFER_ACTION_URGENCY_CUE_PATTERN =
+    /\b(?:segera\s+(?:(?:men)?transfer|bayar|lunasi|kirim(?:kan)?)|maksimal\s+hari\s+ini|dalam\s+(?:\d+\s*x\s*)?\d+\s*jam|batas\s+waktu|agar\s+(?:dana\s+cair|akun\s+(?:aktif|tidak))|immediately\s+(?:pay|transfer|send))\b/i;
 
   #rules;
 
@@ -1696,7 +1723,8 @@ class ScamDetector extends BaseDetector {
   static #createDefaultRules() {
     return [
       ScamDetector.#createAccountThreatRule(),
-      ScamDetector.#createFakePrizeRule()
+      ScamDetector.#createFakePrizeRule(),
+      ScamDetector.#createMoneyTransferRule()
     ];
   }
 
@@ -1827,6 +1855,79 @@ class ScamDetector extends BaseDetector {
   }
 
   /**
+   * Rule deteksi permintaan transfer dana, biaya palsu, e-wallet, dan desakan pembayaran (ID & EN).
+   * @returns {Object}
+   */
+  static #createMoneyTransferRule() {
+    return {
+      id: 'money_transfer',
+      name: 'Penipuan Transfer dan Pembayaran',
+      category: 'Permintaan Transfer Uang',
+      severity: 'High',
+      weight: 28,
+      description:
+        'Pesan meminta transfer dana ke rekening/dompet digital tertentu atau pembayaran biaya palsu (administrasi, aktivasi, verifikasi, pajak, pencairan) dengan tekanan waktu atau ancaman.',
+      reason:
+        'Terdeteksi permintaan transfer uang atau pembayaran biaya tidak wajar disertai konteks desakan, rekening tujuan, atau iming-iming/ancaman.',
+      recommendation:
+        'Jangan mentransfer uang atau membayar biaya administrasi/aktivasi untuk mencairkan dana maupun membuka blokir akun. Verifikasi langsung melalui kanal resmi lembaga terkait.',
+      match(sentences) {
+        const eligibleSentences = sentences.filter(
+          (sentence) => !ScamDetector.#isEducationalOrBenignPaymentSentence(sentence)
+        );
+        if (eligibleSentences.length === 0) {
+          return null;
+        }
+
+        for (const sentence of eligibleSentences) {
+          if (ScamDetector.#MONEY_TRANSFER_PATTERNS.some((pattern) => pattern.test(sentence))) {
+            return sentence;
+          }
+        }
+
+        // Kombinasi multi-kalimat: satu kalimat menyebut biaya/rekening/e-wallet tujuan,
+        // kalimat lain mendesak transfer atau memberi tenggat waktu/ancaman.
+        if (eligibleSentences.length >= 2) {
+          const targetSentence = eligibleSentences.find((s) =>
+            ScamDetector.#TRANSFER_FEE_OR_TARGET_CUE_PATTERN.test(s)
+          );
+          const urgencySentence = eligibleSentences.find(
+            (s) => s !== targetSentence && ScamDetector.#TRANSFER_ACTION_URGENCY_CUE_PATTERN.test(s)
+          );
+          if (targetSentence && urgencySentence) {
+            return urgencySentence;
+          }
+        }
+
+        return null;
+      }
+    };
+  }
+
+  /**
+   * Mengenali kalimat transaksi normal yang sah, edukasi anti-penipuan transfer,
+   * atau pemberitahuan resmi pasif agar tidak memicu false positive.
+   * @param {string} sentence
+   * @returns {boolean}
+   */
+  static #isEducationalOrBenignPaymentSentence(sentence) {
+    if (ScamDetector.#DIRECT_SOLICITATION_OR_URL_PATTERN.test(sentence)) {
+      return false;
+    }
+
+    const isBenignOrEdu = ScamDetector.#TRANSFER_EDUCATIONAL_OR_BENIGN_PATTERNS.some((re) =>
+      re.test(sentence)
+    );
+    if (isBenignOrEdu) {
+      return true;
+    }
+
+    const isCompletedReceipt = ScamDetector.#TRANSFER_COMPLETED_RECEIPT_PATTERN.test(sentence);
+    const hasUrgentCoercion = ScamDetector.#TRANSFER_ACTION_URGENCY_CUE_PATTERN.test(sentence);
+    return isCompletedReceipt && !hasUrgentCoercion;
+  }
+
+  /**
    * Memvalidasi kontrak internal satu rule deteksi agar aman dan terenkapsulasi.
    * @param {Object} rule
    * @returns {Object}
@@ -1853,12 +1954,27 @@ class ScamDetector extends BaseDetector {
   }
 
   /**
-   * Mempersiapkan kalimat aktif (non-edukasi) untuk evaluasi pola rekayasa sosial.
+   * Mempersiapkan kalimat aktif (non-edukasi) untuk evaluasi pola rekayasa sosial
+   * sambil menjaga singkatan umum Indonesia (mis. "no. rek", "rp. 500") tetap utuh.
    * @param {string} normalizedMessage
    * @returns {Array<string>}
    */
   #extractContextualSentences(normalizedMessage) {
-    return this.splitSentences(normalizedMessage)
+    const rawSentences = this.splitSentences(normalizedMessage);
+    const mergedSentences = [];
+
+    for (const part of rawSentences) {
+      if (
+        mergedSentences.length > 0 &&
+        /\b(?:no|rek|rp|dr|pt|cv|a\.n)\.\s*$/i.test(mergedSentences[mergedSentences.length - 1])
+      ) {
+        mergedSentences[mergedSentences.length - 1] = `${mergedSentences[mergedSentences.length - 1]} ${part}`;
+      } else {
+        mergedSentences.push(part);
+      }
+    }
+
+    return mergedSentences
       .filter((sentence) => !this.hasEducationalOrWarningContext(sentence))
       .map((sentence) => this.normalizeText(sentence))
       .filter(Boolean);

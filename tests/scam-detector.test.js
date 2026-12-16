@@ -25,7 +25,7 @@ describe('ScamDetector (Foundation — TASK #7A)', () => {
       assert.equal(detector.getCategory(), 'Pola Rekayasa Sosial');
       assert.ok(detector.getDescription().length > 0);
       assert.equal(detector.getMaxLength(), BaseDetector.DEFAULT_MAX_LENGTH);
-      assert.deepEqual(detector.getRegisteredRuleIds(), ['account_threat', 'fake_prize']);
+      assert.deepEqual(detector.getRegisteredRuleIds(), ['account_threat', 'fake_prize', 'money_transfer']);
       assert.deepEqual(new ScamDetector({ rules: [] }).getRegisteredRuleIds(), []);
     });
 
@@ -34,7 +34,7 @@ describe('ScamDetector (Foundation — TASK #7A)', () => {
       const ids = detector.getRegisteredRuleIds();
       ids.push('injected_rule');
 
-      assert.deepEqual(detector.getRegisteredRuleIds(), ['account_threat', 'fake_prize']);
+      assert.deepEqual(detector.getRegisteredRuleIds(), ['account_threat', 'fake_prize', 'money_transfer']);
       assert.throws(() => new ScamDetector({ rules: 'bukan-array' }), TypeError);
       assert.throws(() => new ScamDetector({ rules: [null] }), TypeError);
       assert.throws(() => new ScamDetector({ rules: [{ id: '' }] }), TypeError);
@@ -83,9 +83,8 @@ describe('ScamDetector (Foundation — TASK #7A)', () => {
         assert.deepEqual(result, []);
       }
 
-      // Pesan percakapan normal dan pola transfer umum (belum aktif) tetap kosong di defaultDetector
+      // Pesan percakapan normal tetap kosong di defaultDetector
       assert.deepEqual(defaultDetector.execute(sampleMessages[0]), []);
-      assert.deepEqual(defaultDetector.execute(sampleMessages[2]), []);
     });
   });
 
@@ -641,5 +640,241 @@ describe('ScamDetector — Fake Prize & Lottery Detection (TASK #7C)', () => {
       scoreBreakdown: calc.breakdown
     });
     assert.equal(ScanResult.fromJSON(scanResult.toJSON()).score, 24);
+  });
+});
+
+describe('ScamDetector — Money Transfer Scam Detection (TASK #7D)', () => {
+  it('1. mendeteksi permintaan transfer uang ke rekening tertentu', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Segera transfer uang ke rekening 1234567890 a/n Admin sekarang.',
+      'Harap kirimkan dana Rp500.000 ke no. rek BCA berikut ini.',
+      'Tolong transfer dulu Rp300.000, nanti sore saya ganti.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'money_transfer'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('2. mendeteksi permintaan pembayaran biaya administrasi mencurigakan', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Segera transfer biaya admin ke rekening kami dalam 24 jam.',
+      'Wajib membayar biaya administrasi Rp150.000 agar proses selesai.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'money_transfer'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('3. mendeteksi permintaan biaya aktivasi atau verifikasi akun', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Silakan transfer biaya aktivasi akun sebesar Rp100.000 agar layanan kembali aktif.',
+      'Harap lunasi biaya verifikasi akun untuk pembukaan blokir rekening Anda.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'money_transfer'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('4. mendeteksi permintaan biaya pencairan dana', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Untuk pencairan dana bantuan, silakan kirim biaya pencairan Rp200.000 terlebih dahulu.',
+      'Transfer biaya materai dan pencairan ke rekening petugas sekarang.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'money_transfer'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('5. mendeteksi permintaan pembayaran pajak palsu', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Wajib bayar pajak pencairan dana sebesar Rp350.000 ke rekening kami hari ini.',
+      'Harap segera lunasi pajak hadiah agar dana dapat dicairkan.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'money_transfer'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('6. mendeteksi permintaan transfer melalui dompet digital (e-wallet)', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Segera kirim saldo Rp250.000 ke nomor DANA 081234567890 sekarang.',
+      'Mohon transfer pembayaran via GoPay atau OVO ke akun admin berikut.',
+      'Silakan top up dana melalui e-wallet dompet digital kami hari ini.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'money_transfer'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('7. mendeteksi desakan pembayaran dengan batas waktu tertentu', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Harap segera bayar tagihan denda Rp400.000 dalam 1x24 jam agar tidak diproses hukum.',
+      'Wajib transfer dana maksimal hari ini sebelum pukul 17.00.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'money_transfer'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('8. mendeteksi variasi penipuan transfer berbahasa Inggris sederhana (termasuk menghindar ancaman / imbalan)', () => {
+    const detector = new ScamDetector();
+    const englishCases = [
+      'Please transfer $500 to this bank account immediately within 24 hours.',
+      'You must pay an account activation fee to unlock your frozen balance.',
+      'Send $200 via e-wallet now to avoid suspension and release your funds.'
+    ];
+
+    for (const msg of englishCases) {
+      const res = detector.execute(msg);
+      assert.equal(
+        res.some((i) => i.id === 'money_transfer'),
+        true,
+        `Gagal deteksi bahasa Inggris: "${msg}"`
+      );
+    }
+  });
+
+  it('9. mendeteksi pesan multi-kalimat serta kombinasi dengan account_threat dan fake_prize', () => {
+    const detector = new ScamDetector();
+
+    const multiSentenceTransfer =
+      'Terdapat tagihan biaya aktivasi akun sebesar Rp150.000 pada nomor DANA 081299998888.\nHarap segera bayar maksimal hari ini.';
+    assert.equal(
+      detector.execute(multiSentenceTransfer).some((i) => i.id === 'money_transfer'),
+      true
+    );
+
+    const tripleScam =
+      'Selamat! Anda terpilih sebagai pemenang undian hadiah tunai Rp25 juta.\nSegera transfer biaya administrasi Rp200.000 ke rekening panitia atau akun Anda akan diblokir.';
+    const ids = detector.execute(tripleScam).map((i) => i.id).sort();
+    assert.deepEqual(ids, ['account_threat', 'fake_prize', 'money_transfer']);
+  });
+
+  it('10. mencegah false positive pada pesan transaksi normal yang sah', () => {
+    const detector = new ScamDetector();
+    const normalTransactions = [
+      'Saya baru saja transfer uang kepada teman.',
+      'Pembayaran tagihan listrik berhasil dilakukan.',
+      'Biaya administrasi tercantum dalam dokumen resmi.',
+      'The bank has successfully processed your payment.',
+      'Jadwal pembayaran semester sesuai kalender akademik terlampir di portal kampus.'
+    ];
+
+    for (const msg of normalTransactions) {
+      assert.deepEqual(
+        detector.execute(msg),
+        [],
+        `Transaksi normal seharusnya tidak memicu indikator: "${msg}"`
+      );
+    }
+  });
+
+  it('11. mencegah false positive pada pesan edukasi keamanan finansial', () => {
+    const detector = new ScamDetector();
+    const educationalMessages = [
+      'Pastikan nomor rekening benar sebelum melakukan transfer.',
+      'Jangan pernah mentransfer uang kepada penipu.',
+      'Waspadai modus pembayaran biaya administrasi palsu oleh oknum tidak bertanggung jawab.',
+      'Never send money or wire funds to unverified strangers.'
+    ];
+
+    for (const msg of educationalMessages) {
+      assert.deepEqual(
+        detector.execute(msg),
+        [],
+        `Pesan edukasi seharusnya tidak memicu indikator: "${msg}"`
+      );
+    }
+  });
+
+  it('12. memastikan rule account_threat dan fake_prize tetap bekerja tanpa regresi', () => {
+    const detector = new ScamDetector();
+
+    const threatOnly = detector.execute('Akun Anda akan segera diblokir.');
+    assert.deepEqual(threatOnly.map((i) => i.id), ['account_threat']);
+
+    const prizeOnly = detector.execute(
+      'Selamat! Nomor HP Anda terpilih sebagai pemenang undian berhadiah uang tunai.'
+    );
+    assert.deepEqual(prizeOnly.map((i) => i.id), ['fake_prize']);
+  });
+
+  it('13. memvalidasi struktur lengkap indikator money_transfer serta integrasi RiskCalculator (lure_group) & ScanResult', () => {
+    const detector = new ScamDetector();
+    const message =
+      'Segera transfer biaya administrasi Rp150.000 ke rekening 1234567890 agar pencairan dana diproses.';
+    const indicators = detector.execute(message);
+
+    assert.equal(indicators.length, 1);
+    const ind = indicators[0];
+
+    const requiredKeys = [
+      'id',
+      'name',
+      'category',
+      'detector',
+      'severity',
+      'weight',
+      'description',
+      'reason',
+      'evidence',
+      'recommendation'
+    ];
+    for (const key of requiredKeys) {
+      assert.ok(Object.prototype.hasOwnProperty.call(ind, key), `Field "${key}" wajib ada`);
+    }
+
+    assert.equal(ind.id, 'money_transfer');
+    assert.equal(ind.name, 'Penipuan Transfer dan Pembayaran');
+    assert.equal(ind.category, 'Permintaan Transfer Uang');
+    assert.equal(ind.detector, 'ScamDetector');
+    assert.equal(ind.severity, 'High');
+    assert.equal(ind.weight, 28);
+
+    const calculator = new RiskCalculator();
+    const singleCalc = calculator.calculate(indicators);
+    assert.equal(singleCalc.score, 28);
+    assert.equal(singleCalc.riskLevel, 'Medium');
+
+    // Verifikasi overlap dampening lure_group bersama fake_prize
+    const lureCombo = detector.execute(
+      'Selamat Anda menang undian hadiah uang tunai! Transfer biaya administrasi ke rekening kami hari ini.'
+    );
+    const comboCalc = calculator.calculate(lureCombo);
+    assert.equal(comboCalc.score, 42); // 28 + round(24 * 0.6) = 42
+    assert.equal(comboCalc.overlapReduction, 10);
+
+    const scanResult = new ScanResult({
+      message,
+      score: singleCalc.score,
+      category: singleCalc.category,
+      categoryKey: singleCalc.categoryKey,
+      summary: singleCalc.summary,
+      indicators,
+      recommendations: indicators.map((i) => i.recommendation),
+      scoreBreakdown: singleCalc.breakdown
+    });
+    assert.equal(ScanResult.fromJSON(scanResult.toJSON()).score, 28);
   });
 });
