@@ -1605,18 +1605,135 @@ class URLDetector extends BaseDetector {
   }
 }
 
+/**
+ * 5. ScamDetector (Turunan BaseDetector)
+ * Fondasi arsitektur deteksi pola penipuan dan rekayasa sosial.
+ * Pada tahap fondasi (TASK #7A), class ini menyiapkan kontrak OOP,
+ * validasi input berbasis BaseDetector, kerangka evaluasi aturan terenkapsulasi,
+ * serta integrasi createIndicator() tanpa mendaftarkan aturan scam spesifik.
+ */
+class ScamDetector extends BaseDetector {
+  #rules;
+
+  /**
+   * @param {Object} [options={}]
+   * @param {Array<Object>} [options.rules=[]] - Daftar aturan deteksi opsional (ekstensibel)
+   */
+  constructor(options = {}) {
+    super(
+      'ScamDetector',
+      'Pola Rekayasa Sosial',
+      'Mendeteksi indikasi pola penipuan dan manipulasi psikologis secara kontekstual.',
+      options
+    );
+
+    if (options && options.rules !== undefined) {
+      if (!Array.isArray(options.rules)) {
+        throw new TypeError('Opsi rules pada ScamDetector harus berupa array.');
+      }
+      this.#rules = options.rules.map((rule) => ScamDetector.#validateRule(rule));
+    } else {
+      this.#rules = [];
+    }
+  }
+
+  /**
+   * Memvalidasi kontrak internal satu rule deteksi agar aman dan terenkapsulasi.
+   * @param {Object} rule
+   * @returns {Object}
+   */
+  static #validateRule(rule) {
+    if (!rule || typeof rule !== 'object' || Array.isArray(rule)) {
+      throw new TypeError('Setiap rule ScamDetector harus berupa objek yang valid.');
+    }
+    if (typeof rule.id !== 'string' || !rule.id.trim()) {
+      throw new TypeError('Rule ScamDetector harus memiliki id string non-kosong.');
+    }
+    if (typeof rule.match !== 'function') {
+      throw new TypeError(`Rule "${rule.id}" harus menyediakan fungsi match(sentences, message).`);
+    }
+    return { ...rule, id: rule.id.trim() };
+  }
+
+  /**
+   * Mengembalikan salinan daftar ID aturan yang terdaftar saat ini (Encapsulation).
+   * @returns {Array<string>}
+   */
+  getRegisteredRuleIds() {
+    return this.#rules.map((rule) => rule.id);
+  }
+
+  /**
+   * Mempersiapkan kalimat aktif (non-edukasi) untuk evaluasi pola rekayasa sosial.
+   * @param {string} normalizedMessage
+   * @returns {Array<string>}
+   */
+  #extractContextualSentences(normalizedMessage) {
+    return this.splitSentences(normalizedMessage)
+      .filter((sentence) => !this.hasEducationalOrWarningContext(sentence))
+      .map((sentence) => this.normalizeText(sentence))
+      .filter(Boolean);
+  }
+
+  /**
+   * Implementasi polimorfik detect() berdasarkan aturan yang terdaftar.
+   * Pada fondasi awal tanpa rules, mengembalikan array kosong secara aman.
+   * @param {string} message
+   * @returns {Array<Object>}
+   */
+  detect(message) {
+    const check = this.validateInput(message);
+    if (!check.valid) {
+      return [];
+    }
+
+    if (this.#rules.length === 0) {
+      return [];
+    }
+
+    const sentences = this.#extractContextualSentences(check.normalized);
+    if (sentences.length === 0) {
+      return [];
+    }
+
+    const indicators = [];
+    for (const rule of this.#rules) {
+      const evidence = rule.match(sentences, check.normalized);
+      if (!evidence) continue;
+
+      indicators.push(
+        this.createIndicator({
+          id: rule.id,
+          name: rule.name,
+          category: rule.category || this.getCategory(),
+          severity: rule.severity || 'Medium',
+          weight: rule.weight ?? 20,
+          description: rule.description,
+          reason: rule.reason,
+          evidence: typeof evidence === 'string' ? evidence : sentences[0],
+          recommendation: rule.recommendation
+        })
+      );
+    }
+
+    return indicators;
+  }
+}
+
 // Kompatibilitas browser (global) dan Node.js (untuk automated unit testing)
 if (typeof window !== 'undefined') {
   window.DetectionStrategy = DetectionStrategy;
   window.BaseDetector = BaseDetector;
   window.OTPDetector = OTPDetector;
   window.URLDetector = URLDetector;
+  window.ScamDetector = ScamDetector;
 }
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     DetectionStrategy,
     BaseDetector,
     OTPDetector,
-    URLDetector
+    URLDetector,
+    ScamDetector
   };
 }
