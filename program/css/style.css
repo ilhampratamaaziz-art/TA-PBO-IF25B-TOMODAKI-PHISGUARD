@@ -434,3 +434,24 @@ select {
   padding: 8px 14px;
   font-size: 0.86rem;
 }
+
+/* ==========================================================================
+   Hero Section (Landing Page)
+   ========================================================================== */
+.hero {
+  padding: 64px 0 56px;
+  border-bottom: 1px solid var(--color-border);
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+  gap: 52px;
+  align-items: center;
+}
+
+.hero-content {
+  animation: fadeUp var(--dur-slow) var(--ease-out) both;
+}
