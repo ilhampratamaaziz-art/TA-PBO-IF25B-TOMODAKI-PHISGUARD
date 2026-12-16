@@ -72,9 +72,12 @@ class PhishGuardApp {
       'Selamat pagi, rapat koordinasi kelompok kita hari ini dimulai pukul 10.00 WIB di ruang lab komputer.'
   });
 
-  static #INVISIBLE_CHARS_REGEX = /[\u200B-\u200F\u202A-\u202E\u2060\uFEFF\u00AD]/g;
+  static #INVISIBLE_CHARS_REGEX = /[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u00AD]/g;
+  static #CONTROL_CHARS_REGEX = /[\x00-\x1F\x7F]+/g;
+  static #FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+  static #USERINFO_URL_REGEX = /(https?:\/\/)([^/\s:@]+):([^/\s@]+)@/gi;
   static #SECRET_LEAK_REGEX =
-    /\b(otp|pin|password|kata\s+sandi|passcode|cvv|nik|token)\b(\s*(?::|=|\badalah\b)\s*)([^\s,;]+)/gi;
+    /\b(otp|pin|password|kata\s+sandi|passcode|cvv|nik|token)\b(\s*(?::|=|\badalah\b|\byaitu\b)\s*)([^\s,;]+)/gi;
   static #bootstrappedDocs = new WeakMap();
 
   #detectionEngine;
@@ -138,9 +141,16 @@ class PhishGuardApp {
     this.#autoSave = opts.autoSave !== undefined ? opts.autoSave : true;
     this.#toastDurationMs = resolvedToastDuration;
     this.#sampleMessages = {
-      ...PhishGuardApp.DEFAULT_SAMPLE_MESSAGES,
-      ...(opts.sampleMessages && typeof opts.sampleMessages === 'object' ? opts.sampleMessages : {})
+      ...PhishGuardApp.DEFAULT_SAMPLE_MESSAGES
     };
+    if (opts.sampleMessages && typeof opts.sampleMessages === 'object' && !Array.isArray(opts.sampleMessages)) {
+      for (const key of Object.keys(opts.sampleMessages)) {
+        if (PhishGuardApp.#FORBIDDEN_KEYS.has(key)) continue;
+        if (typeof opts.sampleMessages[key] === 'string') {
+          this.#sampleMessages[key] = opts.sampleMessages[key];
+        }
+      }
+    }
     this.#initialized = false;
     this.#scanning = false;
     this.#domBound = false;
@@ -361,7 +371,10 @@ class PhishGuardApp {
       };
     }
 
-    const cleaned = message.replace(PhishGuardApp.#INVISIBLE_CHARS_REGEX, '').trim();
+    const cleaned = message
+      .replace(PhishGuardApp.#INVISIBLE_CHARS_REGEX, '')
+      .replace(PhishGuardApp.#CONTROL_CHARS_REGEX, '')
+      .trim();
     if (!cleaned) {
       return {
         valid: false,
@@ -815,6 +828,9 @@ class PhishGuardApp {
   applySampleMessage(sampleKey) {
     if (typeof sampleKey !== 'string') return false;
     const key = sampleKey.trim();
+    if (!key || PhishGuardApp.#FORBIDDEN_KEYS.has(key)) {
+      return false;
+    }
     if (!Object.prototype.hasOwnProperty.call(this.#sampleMessages, key)) {
       return false;
     }
@@ -1323,43 +1339,57 @@ class PhishGuardApp {
       ? plain.indicators
           .filter((ind) => ind && typeof ind === 'object' && !Array.isArray(ind))
           .map((ind) => ({
-            id: typeof ind.id === 'string' ? ind.id : '',
-            name: typeof ind.name === 'string' ? ind.name : '',
-            category: typeof ind.category === 'string' ? ind.category : '',
-            detector: typeof ind.detector === 'string' ? ind.detector : '',
-            severity: typeof ind.severity === 'string' ? ind.severity : 'Low',
+            id: typeof ind.id === 'string' && !PhishGuardApp.#FORBIDDEN_KEYS.has(ind.id.trim()) ? ind.id.trim() : '',
+            name: typeof ind.name === 'string' ? PhishGuardApp.#redactUiText(ind.name) : '',
+            category: typeof ind.category === 'string' ? ind.category.trim() : '',
+            detector: typeof ind.detector === 'string' ? ind.detector.trim() : '',
+            severity: typeof ind.severity === 'string' ? ind.severity.trim() : 'Low',
             weight:
               typeof ind.weight === 'number' && Number.isFinite(ind.weight)
                 ? Math.round(ind.weight)
                 : 0,
-            description: typeof ind.description === 'string' ? ind.description : '',
-            reason: typeof ind.reason === 'string' ? ind.reason : '',
-            recommendation: typeof ind.recommendation === 'string' ? ind.recommendation : ''
+            description: typeof ind.description === 'string' ? PhishGuardApp.#redactUiText(ind.description) : '',
+            reason: typeof ind.reason === 'string' ? PhishGuardApp.#redactUiText(ind.reason) : '',
+            recommendation:
+              typeof ind.recommendation === 'string' ? PhishGuardApp.#redactUiText(ind.recommendation) : ''
           }))
       : [];
 
     const urls = Array.isArray(plain.urls)
       ? plain.urls
           .filter((u) => u && typeof u === 'object' && !Array.isArray(u))
-          .map((u) => ({
-            hostname: typeof u.hostname === 'string' ? u.hostname : '',
-            protocol: typeof u.protocol === 'string' ? u.protocol : 'unknown',
-            flags: Array.isArray(u.flags)
-              ? u.flags
-                  .filter((f) => f && typeof f === 'object' && !Array.isArray(f))
-                  .map((f) => ({
-                    id: typeof f.id === 'string' ? f.id : '',
-                    label: typeof f.label === 'string' ? f.label : '',
-                    severity: typeof f.severity === 'string' ? f.severity : 'Low',
-                    detail: typeof f.detail === 'string' ? f.detail : ''
-                  }))
-              : [],
-            note: typeof u.note === 'string' ? u.note : ''
-          }))
+          .map((u) => {
+            let host = typeof u.hostname === 'string'
+              ? u.hostname.replace(PhishGuardApp.#CONTROL_CHARS_REGEX, '').trim().toLowerCase()
+              : '';
+            if (host.includes('@')) {
+              host = host.slice(host.lastIndexOf('@') + 1);
+            }
+            return {
+              hostname: host,
+              protocol:
+                typeof u.protocol === 'string'
+                  ? u.protocol.replace(/[^a-z0-9+.-]/gi, '').trim().toLowerCase() || 'unknown'
+                  : 'unknown',
+              flags: Array.isArray(u.flags)
+                ? u.flags
+                    .filter((f) => f && typeof f === 'object' && !Array.isArray(f))
+                    .map((f) => ({
+                      id: typeof f.id === 'string' ? f.id.trim() : '',
+                      label: typeof f.label === 'string' ? PhishGuardApp.#redactUiText(f.label) : '',
+                      severity: typeof f.severity === 'string' ? f.severity.trim() : 'Low',
+                      detail: typeof f.detail === 'string' ? PhishGuardApp.#redactUiText(f.detail) : ''
+                    }))
+                : [],
+              note: typeof u.note === 'string' ? PhishGuardApp.#redactUiText(u.note) : ''
+            };
+          })
       : [];
 
     const recommendations = Array.isArray(plain.recommendations)
-      ? plain.recommendations.filter((r) => typeof r === 'string' && r.trim()).map((r) => r.trim())
+      ? plain.recommendations
+          .filter((r) => typeof r === 'string' && r.trim())
+          .map((r) => PhishGuardApp.#redactUiText(r))
       : [];
 
     const scoreBreakdown = Array.isArray(plain.scoreBreakdown)
@@ -1387,7 +1417,7 @@ class PhishGuardApp {
       riskLevel,
       category,
       categoryKey,
-      summary: typeof plain.summary === 'string' ? plain.summary : '',
+      summary: typeof plain.summary === 'string' ? PhishGuardApp.#redactUiText(plain.summary) : '',
       indicatorCount: indicators.length,
       urlCount: urls.length,
       indicators,
@@ -1440,10 +1470,7 @@ class PhishGuardApp {
       };
     }
 
-    const sanitizedMsg = candidateMsg.replace(
-      PhishGuardApp.#SECRET_LEAK_REGEX,
-      '$1$2[TERSEMBUNYI]'
-    );
+    const sanitizedMsg = PhishGuardApp.#redactUiText(candidateMsg);
 
     return {
       code: rawCode || fallbackCode,
@@ -1466,6 +1493,14 @@ class PhishGuardApp {
         errorType: typeof e.errorType === 'string' ? e.errorType : 'Error',
         message: 'Modul deteksi mengalami kesalahan internal.'
       }));
+  }
+
+  static #redactUiText(text) {
+    if (typeof text !== 'string' || !text) return '';
+    return text
+      .trim()
+      .replace(PhishGuardApp.#USERINFO_URL_REGEX, '$1[TERSEMBUNYI]@')
+      .replace(PhishGuardApp.#SECRET_LEAK_REGEX, '$1$2[TERSEMBUNYI]');
   }
 
   static #cloneCalculation(calc) {
@@ -1800,7 +1835,7 @@ class PhishGuardApp {
     }
 
     const normalized = presetKey.trim().toLowerCase();
-    if (!normalized) {
+    if (!normalized || PhishGuardApp.#FORBIDDEN_KEYS.has(normalized)) {
       return '';
     }
 
@@ -1848,7 +1883,12 @@ class PhishGuardApp {
     });
 
     const normalized = typeof presetKey === 'string' ? presetKey.trim().toLowerCase() : '';
-    return labels[normalized] || 'Simulasi Pesan';
+    if (!normalized || PhishGuardApp.#FORBIDDEN_KEYS.has(normalized)) {
+      return 'Simulasi Pesan';
+    }
+    return Object.prototype.hasOwnProperty.call(labels, normalized)
+      ? labels[normalized]
+      : 'Simulasi Pesan';
   }
 
   /**
@@ -1985,40 +2025,46 @@ class PhishGuardApp {
 
     const rawIndicators = Array.isArray(rawResult.indicators) ? rawResult.indicators : [];
     const indicators = rawIndicators
-      .filter((item) => item && typeof item === 'object')
-      .map((item) => ({
-        id: typeof item.id === 'string' ? item.id : 'unknown',
-        name:
-          typeof item.name === 'string' && item.name.trim()
-            ? item.name.trim()
-            : 'Indikator Mencurigakan',
-        category:
-          typeof item.category === 'string' && item.category.trim()
-            ? item.category.trim()
-            : 'Umum',
-        detector:
-          typeof item.detector === 'string' && item.detector.trim()
-            ? item.detector.trim()
-            : 'PhishGuard',
-        severity:
-          typeof item.severity === 'string' && item.severity.trim()
-            ? item.severity.trim()
-            : 'Medium',
-        weight: Number.isFinite(Number(item.weight)) ? Number(item.weight) : 0
-      }));
+      .filter((item) => item && typeof item === 'object' && !Array.isArray(item))
+      .map((item) => {
+        const cleanId =
+          typeof item.id === 'string' && !PhishGuardApp.#FORBIDDEN_KEYS.has(item.id.trim())
+            ? item.id.trim()
+            : 'unknown';
+        return {
+          id: cleanId || 'unknown',
+          name:
+            typeof item.name === 'string' && item.name.trim()
+              ? PhishGuardApp.#redactUiText(item.name)
+              : 'Indikator Mencurigakan',
+          category:
+            typeof item.category === 'string' && item.category.trim()
+              ? item.category.trim()
+              : 'Umum',
+          detector:
+            typeof item.detector === 'string' && item.detector.trim()
+              ? item.detector.trim()
+              : 'PhishGuard',
+          severity:
+            typeof item.severity === 'string' && item.severity.trim()
+              ? item.severity.trim()
+              : 'Medium',
+          weight: Number.isFinite(Number(item.weight)) ? Number(item.weight) : 0
+        };
+      });
 
     const recommendationSet = new Set();
     if (Array.isArray(rawResult.recommendations)) {
       for (const rec of rawResult.recommendations) {
         if (typeof rec === 'string' && rec.trim()) {
-          recommendationSet.add(rec.trim());
+          recommendationSet.add(PhishGuardApp.#redactUiText(rec));
         }
       }
     }
 
     const summary =
       typeof rawResult.summary === 'string' && rawResult.summary.trim()
-        ? rawResult.summary.trim()
+        ? PhishGuardApp.#redactUiText(rawResult.summary)
         : indicators.length === 0
           ? 'Tidak terdeteksi indikator phishing atau penipuan.'
           : `Terdeteksi ${indicators.length} indikator yang perlu diwaspadai.`;

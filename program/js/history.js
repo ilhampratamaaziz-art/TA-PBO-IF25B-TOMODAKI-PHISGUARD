@@ -316,7 +316,10 @@ class HistoryManager {
               ? ind.category.trim()
               : 'Lainnya';
           if (HistoryManager.#FORBIDDEN_KEYS.has(cat)) continue;
-          categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
+          const prev = Object.prototype.hasOwnProperty.call(categoryCounts, cat)
+            ? categoryCounts[cat]
+            : 0;
+          categoryCounts[cat] = prev + 1;
         }
       }
     }
@@ -588,9 +591,16 @@ class HistoryManager {
       if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
 
       let hostname =
-        typeof entry.hostname === 'string' ? entry.hostname.trim().toLowerCase() : '';
+        typeof entry.hostname === 'string'
+          ? entry.hostname.replace(/[\x00-\x1F\x7F]+/g, '').trim().toLowerCase()
+          : '';
+      if (hostname.includes('@')) {
+        hostname = hostname.slice(hostname.lastIndexOf('@') + 1);
+      }
       let protocol =
-        typeof entry.protocol === 'string' ? entry.protocol.trim().toLowerCase() : 'unknown';
+        typeof entry.protocol === 'string'
+          ? entry.protocol.replace(/[^a-z0-9+.-]/gi, '').trim().toLowerCase() || 'unknown'
+          : 'unknown';
 
       if (!hostname && typeof entry.raw === 'string' && entry.raw.trim()) {
         try {
@@ -700,10 +710,9 @@ class HistoryManager {
   static #buildSafeSummary(rawSummary, score, riskLevel, indicatorCount, rawOriginalMessage) {
     if (typeof rawSummary === 'string' && rawSummary.trim()) {
       const redacted = HistoryManager.#redactSensitiveText(rawSummary.trim(), rawOriginalMessage);
-      if (redacted && !redacted.includes('[PESAN DISENSOR]')) {
+      if (redacted && redacted !== '[PESAN DISENSOR]') {
         return redacted;
       }
-      return redacted;
     }
 
     if (indicatorCount === 0) {
