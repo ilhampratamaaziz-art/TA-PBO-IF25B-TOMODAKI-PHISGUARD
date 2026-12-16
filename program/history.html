@@ -94,3 +94,21 @@
           <div class="stat-tile-value" id="stat-avg-score">0</div>
         </div>
       </section>
+      <!-- Filter & Search -->
+      <div class="history-controls">
+        <div class="filter-group" role="group" aria-label="Filter kategori risiko">
+          <button type="button" class="filter-btn active" data-filter="all">Semua</button>
+          <button type="button" class="filter-btn" data-filter="high">Risiko Tinggi</button>
+          <button type="button" class="filter-btn" data-filter="medium">Sedang</button>
+          <button type="button" class="filter-btn" data-filter="low">Rendah</button>
+        </div>
+
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/>
+            <path d="m21 21-4.3-4.3"/>
+          </svg>
+          <label for="history-search" class="sr-only">Cari pesan di riwayat</label>
+          <input type="search" id="history-search" class="search-input" placeholder="Cari isi pesan atau indikator...">
+        </div>
+      </div>
