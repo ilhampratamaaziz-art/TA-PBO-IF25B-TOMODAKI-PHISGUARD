@@ -29,7 +29,9 @@ describe('ScamDetector (Foundation — TASK #7A)', () => {
         'account_threat',
         'fake_prize',
         'money_transfer',
-        'social_engineering'
+        'social_engineering',
+        'job_offer_scam',
+        'investment_scam'
       ]);
       assert.deepEqual(new ScamDetector({ rules: [] }).getRegisteredRuleIds(), []);
     });
@@ -43,7 +45,9 @@ describe('ScamDetector (Foundation — TASK #7A)', () => {
         'account_threat',
         'fake_prize',
         'money_transfer',
-        'social_engineering'
+        'social_engineering',
+        'job_offer_scam',
+        'investment_scam'
       ]);
       assert.throws(() => new ScamDetector({ rules: 'bukan-array' }), TypeError);
       assert.throws(() => new ScamDetector({ rules: [null] }), TypeError);
@@ -1122,5 +1126,280 @@ describe('ScamDetector — Social Engineering Detection (TASK #7E)', () => {
       scoreBreakdown: calc.breakdown
     });
     assert.equal(ScanResult.fromJSON(scanResult.toJSON()).score, 26);
+  });
+});
+
+describe('ScamDetector — Job Offer Scam Detection (TASK #7F)', () => {
+  it('1. mendeteksi lowongan kerja dengan permintaan biaya administrasi, pelatihan, atau seragam', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Lowongan kerja staf admin menerima pelamar dengan syarat membayar biaya administrasi Rp200.000.',
+      'Pelamar kerja diwajibkan melunasi biaya pelatihan dan seragam sebelum penempatan.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'job_offer_scam'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('2. mendeteksi permintaan transfer sebelum mulai bekerja dan janji diterima tanpa seleksi wajar', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Anda wajib transfer deposit Rp350.000 sebelum mulai bekerja di perusahaan kami.',
+      'Lowongan kerja langsung diterima tanpa wawancara atau tes seleksi apa pun.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'job_offer_scam'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('3. mendeteksi tawaran gaji tidak realistis disertai biaya pendaftaran', () => {
+    const detector = new ScamDetector();
+    const msg =
+      'Lowongan kerja dari rumah dengan gaji Rp5 juta per hari! Cukup bayar biaya pendaftaran awal.';
+
+    const res = detector.execute(msg);
+    assert.equal(res.some((i) => i.id === 'job_offer_scam'), true);
+  });
+
+  it('4. mendeteksi permintaan data pribadi sensitif dalam konteks rekrutmen mencurigakan', () => {
+    const detector = new ScamDetector();
+    const msg =
+      'Harap kirimkan foto KTP, nomor kartu ATM, dan PIN Anda untuk proses penerimaan kerja ini.';
+
+    const res = detector.execute(msg);
+    assert.equal(res.some((i) => i.id === 'job_offer_scam'), true);
+  });
+
+  it('5. mendeteksi tekanan waktu membayar agar tidak kehilangan kesempatan kerja', () => {
+    const detector = new ScamDetector();
+    const msg =
+      'Tersedia lowongan kerja remote hari ini.\nSegera bayar biaya administrasi sekarang agar tidak kehilangan kesempatan kerja.';
+
+    const res = detector.execute(msg);
+    assert.equal(res.some((i) => i.id === 'job_offer_scam'), true);
+  });
+
+  it('6. mendeteksi variasi penipuan lowongan kerja dalam bahasa Inggris sederhana', () => {
+    const detector = new ScamDetector();
+    const englishCases = [
+      'Part-time job offer earn $500 daily from home! Pay a small registration fee to apply.',
+      'Guaranteed job offer without interview, just transfer a training deposit before starting work.'
+    ];
+
+    for (const msg of englishCases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'job_offer_scam'), true, `Gagal EN: "${msg}"`);
+    }
+  });
+
+  it('7. mencegah false positive pada informasi rekrutmen resmi dan edukasi kerja aman', () => {
+    const detector = new ScamDetector();
+    const safeJobMessages = [
+      'Lowongan kerja resmi tersedia melalui situs karier perusahaan.',
+      'Pelamar tidak dipungut biaya selama proses rekrutmen.',
+      'Silakan mengikuti wawancara sesuai jadwal.',
+      'Please apply through our official career website.',
+      'Waspadai penipuan lowongan kerja palsu yang meminta biaya pendaftaran.'
+    ];
+
+    for (const msg of safeJobMessages) {
+      assert.deepEqual(
+        detector.execute(msg),
+        [],
+        `Informasi rekrutmen sah seharusnya tidak memicu indikator: "${msg}"`
+      );
+    }
+  });
+
+  it('8. memvalidasi struktur lengkap indikator job_offer_scam serta integrasi RiskCalculator & ScanResult', () => {
+    const detector = new ScamDetector();
+    const message =
+      'Lowongan kerja langsung diterima tanpa wawancara dengan gaji Rp6 juta per hari!';
+    const indicators = detector.execute(message);
+
+    assert.equal(indicators.length, 1);
+    const ind = indicators[0];
+
+    const requiredKeys = [
+      'id',
+      'name',
+      'category',
+      'detector',
+      'severity',
+      'weight',
+      'description',
+      'reason',
+      'evidence',
+      'recommendation'
+    ];
+    for (const key of requiredKeys) {
+      assert.ok(Object.prototype.hasOwnProperty.call(ind, key), `Field "${key}" wajib ada`);
+    }
+
+    assert.equal(ind.id, 'job_offer_scam');
+    assert.equal(ind.name, 'Penipuan Lowongan Kerja');
+    assert.equal(ind.category, 'Lowongan Kerja Palsu');
+    assert.equal(ind.detector, 'ScamDetector');
+    assert.equal(ind.severity, 'High');
+
+    const calc = new RiskCalculator().calculate(indicators);
+    assert.equal(calc.score, ind.weight);
+    const scanResult = new ScanResult({
+      message,
+      score: calc.score,
+      category: calc.category,
+      categoryKey: calc.categoryKey,
+      summary: calc.summary,
+      indicators,
+      recommendations: indicators.map((i) => i.recommendation),
+      scoreBreakdown: calc.breakdown
+    });
+    assert.equal(ScanResult.fromJSON(scanResult.toJSON()).score, ind.weight);
+  });
+});
+
+describe('ScamDetector — Investment Scam Detection (TASK #7F)', () => {
+  it('1. mendeteksi janji keuntungan pasti atau dijamin dan pengembalian modal 100%', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Gabung program investasi kami dengan keuntungan pasti 20% setiap minggu.',
+      'Modal investasi Anda mendapatkan jaminan pengembalian modal 100% dijamin untung.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'investment_scam'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('2. mendeteksi iming-iming keuntungan sangat tinggi dalam waktu singkat', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Titip dana trading hari ini, profit 80% dalam 3 hari langsung cair.',
+      'Investasi modal kecil untung berlipat ganda dalam waktu singkat.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'investment_scam'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('3. mendeteksi klaim investasi tanpa risiko', () => {
+    const detector = new ScamDetector();
+    const msg = 'Ikuti investasi tanpa risiko dan anti rugi mulai dari Rp500.000 saja.';
+
+    const res = detector.execute(msg);
+    assert.equal(res.some((i) => i.id === 'investment_scam'), true);
+  });
+
+  it('4. mendeteksi permintaan transfer ke rekening pribadi dan desakan setor dana investasi', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Segera transfer modal investasi ke rekening pribadi admin sekarang juga.',
+      'Wajib setor dana investasi hari ini sebelum slot terbatas ditutup.'
+    ];
+
+    for (const msg of cases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'investment_scam'), true, `Gagal deteksi: "${msg}"`);
+    }
+  });
+
+  it('5. mendeteksi skema bonus referral atau perekrutan anggota dengan imbalan tidak wajar', () => {
+    const detector = new ScamDetector();
+    const msg =
+      'Dapatkan bonus referral hingga 50% dan passive income jutaan tanpa kerja dengan rekrut anggota baru.';
+
+    const res = detector.execute(msg);
+    assert.equal(res.some((i) => i.id === 'investment_scam'), true);
+  });
+
+  it('6. mendeteksi variasi penipuan investasi dalam bahasa Inggris sederhana', () => {
+    const detector = new ScamDetector();
+    const englishCases = [
+      'Join our risk-free investment with guaranteed returns and 100% profit in 48 hours!',
+      'Send investment funds to this personal bank account immediately before it closes.'
+    ];
+
+    for (const msg of englishCases) {
+      const res = detector.execute(msg);
+      assert.equal(res.some((i) => i.id === 'investment_scam'), true, `Gagal EN: "${msg}"`);
+    }
+  });
+
+  it('7. mencegah false positive pada edukasi investasi, disclaimer risiko, dan diskusi normal', () => {
+    const detector = new ScamDetector();
+    const safeInvestmentMessages = [
+      'Investasi memiliki risiko dan keuntungan tidak dijamin.',
+      'Pelajari prospektus sebelum mengambil keputusan investasi.',
+      'Waspadai investasi yang menjanjikan keuntungan pasti.',
+      'All investments carry risks and returns are not guaranteed.',
+      'Saya berinvestasi di reksa dana pasar uang untuk dana darurat.'
+    ];
+
+    for (const msg of safeInvestmentMessages) {
+      assert.deepEqual(
+        detector.execute(msg),
+        [],
+        `Edukasi/disclaimer investasi seharusnya tidak memicu indikator: "${msg}"`
+      );
+    }
+  });
+
+  it('8. memastikan seluruh rule TASK #7A–#7E tetap berfungsi tanpa regresi dan memvalidasi metadata investment_scam', () => {
+    const detector = new ScamDetector();
+
+    assert.deepEqual(
+      detector.execute('Akun Anda akan segera diblokir.').map((i) => i.id),
+      ['account_threat']
+    );
+    assert.deepEqual(
+      detector
+        .execute('Selamat! Nomor HP Anda terpilih sebagai pemenang undian berhadiah uang tunai.')
+        .map((i) => i.id),
+      ['fake_prize']
+    );
+    assert.deepEqual(
+      detector
+        .execute('Segera transfer biaya administrasi Rp150.000 ke rekening 1234567890 agar pencairan dana diproses.')
+        .map((i) => i.id),
+      ['money_transfer']
+    );
+    assert.deepEqual(
+      detector
+        .execute('Jangan menghubungi pihak bank dan rahasiakan transaksi ini dari siapa pun, surat penangkapan akan diterbitkan jika tidak patuh.')
+        .map((i) => i.id),
+      ['social_engineering']
+    );
+
+    const invMessage = 'Ikuti investasi tanpa risiko dengan keuntungan pasti 30% per minggu.';
+    const indicators = detector.execute(invMessage);
+    assert.equal(indicators.length, 1);
+
+    const ind = indicators[0];
+    assert.equal(ind.id, 'investment_scam');
+    assert.equal(ind.name, 'Penipuan Investasi');
+    assert.equal(ind.category, 'Investasi Mencurigakan');
+    assert.equal(ind.detector, 'ScamDetector');
+    assert.equal(ind.severity, 'High');
+
+    const calc = new RiskCalculator().calculate(indicators);
+    assert.equal(calc.score, ind.weight);
+    const scanResult = new ScanResult({
+      message: invMessage,
+      score: calc.score,
+      category: calc.category,
+      categoryKey: calc.categoryKey,
+      summary: calc.summary,
+      indicators,
+      recommendations: indicators.map((i) => i.recommendation),
+      scoreBreakdown: calc.breakdown
+    });
+    assert.equal(ScanResult.fromJSON(scanResult.toJSON()).score, ind.weight);
   });
 });

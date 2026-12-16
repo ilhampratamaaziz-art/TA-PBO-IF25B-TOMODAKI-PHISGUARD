@@ -1614,6 +1614,8 @@ class URLDetector extends BaseDetector {
  * - Fake Prize & Lottery Detection (fake_prize)
  * - Money Transfer Scam Detection (money_transfer)
  * - Social Engineering Detection (social_engineering)
+ * - Job Offer Scam Detection (job_offer_scam)
+ * - Investment Scam Detection (investment_scam)
  */
 class ScamDetector extends BaseDetector {
   static #DESCRIPTIVE_SCAM_EDUCATION_PATTERNS = [
@@ -1735,6 +1737,53 @@ class ScamDetector extends BaseDetector {
   static #SE_TIME_PRESSURE_PATTERN =
     /\b(?:dalam\s+(?:waktu\s+)?(?:\d+\s*(?:menit|jam)|1\s*x\s*24\s*jam)|(?:sekarang|detik\s+ini|saat\s+ini)\s+juga|jangan\s+tunda\s+(?:sedetik\s+pun|lagi)|within\s+\d+\s*(?:minutes?|hours?)|right\s+now|immediately)\b/i;
 
+  static #JOB_EDUCATIONAL_OR_OFFICIAL_PATTERNS = [
+    /\b(?:pelamar|kandidat|calon\s+karyawan)\s+(?:tidak|tak)\s+(?:pernah\s+)?(?:dipungut|dikenakan|dimintai)\s+biaya\b/i,
+    /\b(?:proses\s+rekrutmen|lowongan\s+kerja(?:\s+ini)?)\s+(?:gratis|tidak\s+dipungut\s+biaya|tanpa\s+biaya)\b/i,
+    /\bno\s+(?:recruitment|application|registration)\s+fee\b|\bfree\s+of\s+charge\b/i,
+    /\b(?:lowongan\s+kerja\s+resmi|tersedia\s+melalui\s+situs\s+karier|official\s+career\s+(?:website|portal|page)|mengikuti\s+wawancara\s+sesuai\s+jadwal)\b/i,
+    /\b(?:waspadai|waspada|cara\s+mengenali|ciri(?:-ciri)?|edukasi|tips)\b[\s\S]{0,40}\b(?:lowongan\s+kerja\s+palsu|penipuan\s+(?:lowongan|rekrutmen|kerja)|fake\s+job)\b/i
+  ];
+
+  static #JOB_OFFER_SCAM_PATTERNS = [
+    /\b(?:lowongan(?:\s+kerja)?|kerja\s+(?:paruh\s+waktu|sampingan|dari\s+rumah|remote|online)|rekrutmen|part[\s-]*time\s+job|work\s+from\s+home)\b[\s\S]{0,55}\b(?:gaji|penghasilan|komisi|upah|salary|earn)\s+(?:rp\.?\s*(?:[5-9]\d{6}|\d+\s*juta)|(?:usd|\$)\s*[3-9]\d{2,})\s*(?:per|\/|\s+setiap)?\s*(?:hari|minggu|daily|weekly)\b/i,
+    /\b(?:lowongan(?:\s+kerja)?|rekrutmen|lamaran\s+kerja|penerimaan\s+(?:karyawan|kerja)|pelamar|calon\s+(?:karyawan|pekerja)|job\s+(?:offer|application|recruitment))\b[\s\S]{0,55}\b(?:biaya\s+(?:pendaftaran|administrasi|admin|pelatihan|training|seragam|perlengkapan|aktivasi(?:\s+kerja)?|tes)|(?:registration|admin(?:istration)?|training|uniform|activation)\s+fee)\b/i,
+    /\b(?:biaya\s+(?:pendaftaran|administrasi|pelatihan|training|seragam|aktivasi\s+kerja)|(?:registration|training|uniform|activation)\s+fee)\b[\s\S]{0,45}\b(?:lowongan|rekrutmen|kerja|pelamar|lamaran|diterima\s+kerja|mulai\s+bekerja|job|hiring)\b/i,
+    /\b(?:langsung\s+diterima(?:\s+kerja)?\s+tanpa\s+(?:wawancara|interview|tes|seleksi)|diterima\s+otomatis\s+tanpa\s+seleksi|guaranteed\s+job\s+(?:offer\s+)?without\s+interview)\b/i,
+    /\b(?:wajib|harus|diminta|silakan|segera|must|need\s+to)\s+(?:(?:men)?transfer|kirim(?:kan)?|bayar|setor(?:kan)?|send|pay)\s+(?:uang|dana|biaya|deposit|jaminan)?[\s\S]{0,45}\b(?:sebelum\s+(?:mulai\s+)?(?:bekerja|kerja|masuk\s+kerja)|untuk\s+(?:mulai\s+bekerja|aktivasi\s+kerja|seragam|pelatihan)|before\s+starting\s+work)\b/i,
+    /\b(?:kirim(?:kan)?|unggah|upload|serahkan|isi|provide|send)\b[\s\S]{0,45}\b(?:foto\s+ktp|ktp|nik|pin|otp|nomor\s+kartu\s+atm|nama\s+ibu\s+kandung|bank\s+pin)\b[\s\S]{0,45}\b(?:proses\s+(?:rekrutmen|penerimaan\s+kerja|lamaran)|aktivasi\s+kerja|job\s+(?:offer|onboarding))\b/i,
+    /\b(?:segera\s+bayar|bayar\s+hari\s+ini|transfer\s+sekarang)\b[\s\S]{0,50}\b(?:kehilangan\s+kesempatan\s+kerja|kuota\s+kerja|slot\s+pelamar|lowongan\s+hangus)\b/i
+  ];
+
+  static #JOB_CONTEXT_CUE_PATTERN =
+    /\b(?:lowongan(?:\s+kerja)?|rekrutmen|pelamar|lamaran\s+kerja|mulai\s+bekerja|job\s+(?:offer|opening|application)|part[\s-]*time\s+job)\b/i;
+
+  static #JOB_SCAM_DEMAND_PATTERN =
+    /\b(?:biaya\s+(?:pendaftaran|administrasi|pelatihan|training|seragam|aktivasi)|transfer\s+(?:uang|dana|biaya|deposit)\s+sebelum\s+(?:mulai\s+)?bekerja|langsung\s+diterima\s+tanpa\s+wawancara|kehilangan\s+kesempatan\s+kerja|(?:registration|training|uniform)\s+fee)\b/i;
+
+  static #INVESTMENT_EDUCATIONAL_OR_DISCLAIMER_PATTERNS = [
+    /\b(?:keuntungan|imbal\s+hasil|profit|return)\s+(?:tidak|bukan|belum)\s+dijamin\b/i,
+    /\b(?:returns?|profits?)\s+(?:are\s+)?not\s+guaranteed\b/i,
+    /\b(?:investasi\s+memiliki\s+risiko|setiap\s+investasi\s+(?:mengandung|memiliki)\s+risiko|all\s+investments?\s+carry\s+risks?|pelajari\s+prospektus)\b/i,
+    /\b(?:waspadai|waspada|hindari|hati-hati|cara\s+mengenali|ciri(?:-ciri)?|edukasi|tips)\b[\s\S]{0,45}\b(?:investasi|keuntungan\s+pasti|profit\s+pasti|bodong|tanpa\s+risiko)\b/i
+  ];
+
+  static #INVESTMENT_SCAM_PATTERNS = [
+    /\b(?:janji|menjanjikan|dijamin|pasti)\s+(?:untung|keuntungan|profit|cuan|hasil|return)\s+(?:pasti|tetap|100%|setiap\s+(?:hari|minggu|bulan))?\b|\b(?:keuntungan|profit|return)\s+(?:pasti|dijamin|tetap|fixed|guaranteed)\b|\bguaranteed\s+(?:profit|returns?|income)\b/i,
+    /\b(?:untung|keuntungan|profit|cuan|return|imbal\s+hasil)\s+(?:tinggi|besar|berlipat(?:\s+ganda)?|\d{2,3}%)\s+(?:dalam\s+(?:waktu\s+)?(?:singkat|sekejap|\d+\s*(?:jam|hari|minggu))|tiap\s+hari)\b|\b(?:double\s+your\s+money|\d{2,3}%\s+(?:profit|return)\s+(?:in|within)\s+\d+\s*(?:hours?|days?|weeks?))\b/i,
+    /\b(?:investasi|trading|titip\s+dana|skema|investment)\s+(?:(?:100%\s+)?(?:tanpa\s+risiko|bebas\s+risiko|anti\s+rugi|pasti\s+untung)|risk[\s-]*free)\b|\brisk[\s-]*free\s+investment\b/i,
+    /\b(?:segera|wajib|harus|buruan|immediately|urgently)\s+(?:setor(?:kan)?|transfer|deposit)\s+(?:dana|modal|uang|investasi)\b[\s\S]{0,45}\b(?:investasi|slot\s+terbatas|hari\s+ini|sekarang|profit|before\s+(?:it\s+)?closes)\b/i,
+    /\b(?:transfer|kirim(?:kan)?|setor(?:kan)?|send)\s+(?:dana\s+|modal\s+|uang\s+)?(?:investasi|deposit|investment(?:\s+funds)?)\s+(?:ke|to)\s+(?:(?:a|an|the|this|my|our)\s+)?(?:rekening\s+pribadi|atas\s+nama\s+pribadi|personal\s+(?:bank\s+)?account|e-?wallet\s+admin)\b/i,
+    /\b(?:bonus\s+referral|komisi\s+(?:referral|ajak\s+member)|rekrut\s+(?:anggota|member)\s+baru)\b[\s\S]{0,45}\b(?:imbalan\s+(?:besar|jutaan|tidak\s+wajar)|passive\s+income|untung\s+pasti|\d{2,3}%|tanpa\s+kerja|guaranteed\s+(?:bonus|commission))\b/i,
+    /\b(?:jaminan\s+(?:pengembalian\s+modal|modal\s+kembali)|modal\s+(?:pasti\s+)?(?:kembali|balik)\s+(?:100%|penuh)|100%\s+capital\s+(?:return|back)\s+guaranteed)\b/i
+  ];
+
+  static #INVESTMENT_CONTEXT_CUE_PATTERN =
+    /\b(?:investasi|modal\s+investasi|titip\s+dana|trading|investment|capital)\b/i;
+
+  static #INVESTMENT_SCAM_CUE_PATTERN =
+    /\b(?:keuntungan\s+pasti|dijamin\s+(?:untung|kembali)|tanpa\s+risiko|rekening\s+pribadi|segera\s+setor\s+dana|bonus\s+referral|risk[\s-]*free|guaranteed\s+returns?)\b/i;
+
   #rules;
 
   /**
@@ -1768,7 +1817,9 @@ class ScamDetector extends BaseDetector {
       ScamDetector.#createAccountThreatRule(),
       ScamDetector.#createFakePrizeRule(),
       ScamDetector.#createMoneyTransferRule(),
-      ScamDetector.#createSocialEngineeringRule()
+      ScamDetector.#createSocialEngineeringRule(),
+      ScamDetector.#createJobOfferScamRule(),
+      ScamDetector.#createInvestmentScamRule()
     ];
   }
 
@@ -2078,6 +2129,129 @@ class ScamDetector extends BaseDetector {
       re.test(sentence)
     );
     return advisesOfficialContact && !forbidsOfficialContact;
+  }
+
+  /**
+   * Rule deteksi penipuan lowongan kerja palsu (ID & EN).
+   * @returns {Object}
+   */
+  static #createJobOfferScamRule() {
+    return {
+      id: 'job_offer_scam',
+      name: 'Penipuan Lowongan Kerja',
+      category: 'Lowongan Kerja Palsu',
+      severity: 'High',
+      weight: 24,
+      description:
+        'Pesan menawarkan lowongan kerja dengan gaji tidak realistis, janji diterima tanpa seleksi wajar, atau meminta biaya pendaftaran, pelatihan, seragam, maupun transfer sebelum mulai bekerja.',
+      reason:
+        'Terdeteksi pola rekrutmen mencurigakan seperti permintaan biaya pendaftaran/pelatihan/seragam, gaji tidak wajar, atau kewajiban transfer sebelum bekerja.',
+      recommendation:
+        'Perusahaan resmi tidak memungut biaya pendaftaran, pelatihan, seragam, atau deposit dari pelamar. Verifikasi lowongan langsung melalui situs karier resmi perusahaan.',
+      match(sentences) {
+        const eligibleSentences = sentences.filter(
+          (sentence) => !ScamDetector.#isBenignJobOrEducationSentence(sentence)
+        );
+        if (eligibleSentences.length === 0) {
+          return null;
+        }
+
+        for (const sentence of eligibleSentences) {
+          if (ScamDetector.#JOB_OFFER_SCAM_PATTERNS.some((pattern) => pattern.test(sentence))) {
+            return sentence;
+          }
+        }
+
+        if (eligibleSentences.length >= 2) {
+          const jobSentence = eligibleSentences.find((s) =>
+            ScamDetector.#JOB_CONTEXT_CUE_PATTERN.test(s)
+          );
+          const scamDemandSentence = eligibleSentences.find(
+            (s) => s !== jobSentence && ScamDetector.#JOB_SCAM_DEMAND_PATTERN.test(s)
+          );
+          if (jobSentence && scamDemandSentence) {
+            return scamDemandSentence;
+          }
+        }
+
+        return null;
+      }
+    };
+  }
+
+  /**
+   * Mengenali informasi rekrutmen resmi atau pesan edukasi lowongan kerja palsu.
+   * @param {string} sentence
+   * @returns {boolean}
+   */
+  static #isBenignJobOrEducationSentence(sentence) {
+    if (ScamDetector.#DIRECT_SOLICITATION_OR_URL_PATTERN.test(sentence)) {
+      return false;
+    }
+    return ScamDetector.#JOB_EDUCATIONAL_OR_OFFICIAL_PATTERNS.some((re) => re.test(sentence));
+  }
+
+  /**
+   * Rule deteksi penipuan investasi dengan janji keuntungan pasti, tanpa risiko,
+   * profit tinggi dalam waktu singkat, atau transfer ke rekening pribadi (ID & EN).
+   * @returns {Object}
+   */
+  static #createInvestmentScamRule() {
+    return {
+      id: 'investment_scam',
+      name: 'Penipuan Investasi',
+      category: 'Investasi Mencurigakan',
+      severity: 'High',
+      weight: 26,
+      description:
+        'Pesan mempromosikan skema investasi dengan janji keuntungan pasti/tinggi dalam waktu singkat, klaim tanpa risiko, jaminan balik modal, atau permintaan setor dana ke rekening pribadi.',
+      reason:
+        'Terdeteksi pola penawaran investasi mencurigakan (janji profit pasti, tanpa risiko, imbal hasil tinggi singkat, atau setoran ke rekening pribadi).',
+      recommendation:
+        'Waspadai penawaran investasi yang menjanjikan keuntungan pasti atau tanpa risiko. Periksa legalitas entitas di OJK/regulator resmi dan hindari mentransfer dana investasi ke rekening pribadi.',
+      match(sentences) {
+        const eligibleSentences = sentences.filter(
+          (sentence) => !ScamDetector.#isInvestmentDisclaimerOrEducationSentence(sentence)
+        );
+        if (eligibleSentences.length === 0) {
+          return null;
+        }
+
+        for (const sentence of eligibleSentences) {
+          if (ScamDetector.#INVESTMENT_SCAM_PATTERNS.some((pattern) => pattern.test(sentence))) {
+            return sentence;
+          }
+        }
+
+        if (eligibleSentences.length >= 2) {
+          const investSentence = eligibleSentences.find((s) =>
+            ScamDetector.#INVESTMENT_CONTEXT_CUE_PATTERN.test(s)
+          );
+          const lureSentence = eligibleSentences.find(
+            (s) => s !== investSentence && ScamDetector.#INVESTMENT_SCAM_CUE_PATTERN.test(s)
+          );
+          if (investSentence && lureSentence) {
+            return lureSentence;
+          }
+        }
+
+        return null;
+      }
+    };
+  }
+
+  /**
+   * Mengenali disclaimer risiko investasi, edukasi keuangan, atau pembahasan investasi normal.
+   * @param {string} sentence
+   * @returns {boolean}
+   */
+  static #isInvestmentDisclaimerOrEducationSentence(sentence) {
+    if (ScamDetector.#DIRECT_SOLICITATION_OR_URL_PATTERN.test(sentence)) {
+      return false;
+    }
+    return ScamDetector.#INVESTMENT_EDUCATIONAL_OR_DISCLAIMER_PATTERNS.some((re) =>
+      re.test(sentence)
+    );
   }
 
   /**
