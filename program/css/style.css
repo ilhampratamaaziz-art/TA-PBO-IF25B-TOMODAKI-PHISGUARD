@@ -399,3 +399,27 @@ select {
     color: var(--color-text);
   }
 }
+
+.btn-danger {
+  background-color: var(--risk-vhigh-bg);
+  color: var(--risk-vhigh-text);
+  border-color: var(--risk-vhigh-border);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger:hover:not(:disabled) {
+    background-color: rgba(239, 68, 68, 0.24);
+    border-color: var(--color-danger);
+  }
+}
+
+.btn-danger-solid {
+  background-color: var(--color-danger);
+  color: var(--color-text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger-solid:hover:not(:disabled) {
+    background-color: #DC2626;
+  }
+}
