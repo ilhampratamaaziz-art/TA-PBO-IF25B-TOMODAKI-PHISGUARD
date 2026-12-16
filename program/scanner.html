@@ -174,3 +174,74 @@
         <h2>Sedang menganalisis pesan...</h2>
         <p class="scan-loading-step" id="scan-loading-step">Memeriksa konteks kalimat dan pola risiko</p>
       </section>
+      <!-- Analysis Result Section -->
+      <section class="result-section" id="result-section" aria-live="polite" aria-label="Hasil analisis pesan">
+        <h2 class="result-section-heading">Hasil Analisis</h2>
+
+        <!-- Top Grid: Gauge Overview + Detail Hasil -->
+        <div class="result-top-grid">
+          <div class="result-overview">
+            <div class="score-gauge" aria-label="Grafik skor risiko">
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="gauge-track" cx="60" cy="60" r="54"></circle>
+                <circle class="gauge-progress" id="gauge-progress" cx="60" cy="60" r="54"></circle>
+              </svg>
+              <div class="gauge-center">
+                <span class="gauge-value" id="result-score-value">0</span>
+                <span class="gauge-max">dari 100</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="result-summary-header">
+                <span class="risk-badge" id="result-category-badge">Low Risk</span>
+                <h3 class="result-summary-title" id="result-heading">Ringkasan Risiko</h3>
+              </div>
+              <p class="result-summary-text" id="result-summary-text"></p>
+
+              <div class="result-disclaimer">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"/>
+                  <path d="M12 16v-4"/>
+                  <path d="M12 8h.01"/>
+                </svg>
+                <span>
+                  Skor risiko merupakan indikator berdasarkan aturan deteksi lokal PhishGuard, bukan probabilitas atau kepastian mutlak apakah pesan penipuan atau aman.
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <aside class="detail-summary-panel" aria-label="Ringkasan angka detail hasil">
+            <div class="panel-heading">
+              <h3>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="2"/>
+                  <path d="M7 8h10"/>
+                  <path d="M7 12h10"/>
+                  <path d="M7 16h6"/>
+                </svg>
+                Detail Hasil
+              </h3>
+            </div>
+
+            <div class="detail-kv-list">
+              <div class="detail-kv-row">
+                <span class="detail-kv-label">Skor Risiko</span>
+                <span class="detail-kv-value" id="detail-score-text">0 / 100</span>
+              </div>
+              <div class="detail-kv-row">
+                <span class="detail-kv-label">Kategori</span>
+                <span class="risk-badge" id="detail-category-badge">Low Risk</span>
+              </div>
+              <div class="detail-kv-row">
+                <span class="detail-kv-label">Jumlah Indikator</span>
+                <span class="detail-kv-value" id="detail-indicator-count">0</span>
+              </div>
+              <div class="detail-kv-row">
+                <span class="detail-kv-label">URL Terdeteksi</span>
+                <span class="detail-kv-value" id="detail-url-count">0</span>
+              </div>
+            </div>
+          </aside>
+        </div>
