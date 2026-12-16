@@ -1607,17 +1607,43 @@ class URLDetector extends BaseDetector {
 
 /**
  * 5. ScamDetector (Turunan BaseDetector)
- * Fondasi arsitektur deteksi pola penipuan dan rekayasa sosial.
- * Pada tahap fondasi (TASK #7A), class ini menyiapkan kontrak OOP,
- * validasi input berbasis BaseDetector, kerangka evaluasi aturan terenkapsulasi,
- * serta integrasi createIndicator() tanpa mendaftarkan aturan scam spesifik.
+ * Mendeteksi pola penipuan dan rekayasa sosial secara kontekstual
+ * berdasarkan arsitektur rule yang terenkapsulasi dan ekstensibel.
+ * Tahap aktif: Account Threat Detection (ancaman blokir/nonaktif/tutup/beku/henti/batas akun).
  */
 class ScamDetector extends BaseDetector {
+  static #DESCRIPTIVE_SCAM_EDUCATION_PATTERNS = [
+    /\b(?:penipuan|modus|phishing|scam|pelaku|oknum)\s+(?:ini\s+|online\s+)?(?:sering|biasa(?:nya)?|kerap|umumnya|cenderung|dapat)\s+(?:menggunakan|memakai|mengirim|memanfaatkan|membuat)\b/i,
+    /\b(?:waspadai|waspada|kenali|hindari|ciri(?:-ciri)?|contoh|pelajari)\s+(?:pesan\s+)?(?:palsu|penipuan|ancaman|modus|cara\s+mengamankan)\b/i,
+    /\b(?:scammers?|phishers?|fraudsters?)\s+(?:often|usually|commonly|frequently)\s+(?:use|send|threaten)\b/i
+  ];
+
+  static #DIRECT_SOLICITATION_OR_URL_PATTERN =
+    /\b(?:kirim(?:kan)?\s+(?:kode|otp|pin|password|uang|data)|klik\s+(?:link|tautan)|verifikasi\s+di|konfirmasi\s+di)\b|https?:\/\/|www\./i;
+
+  static #NEGATED_THREAT_REASSURANCE_PATTERN =
+    /\b(?:tidak\s+(?:akan|pernah|sedang|mengalami)|bukan|aman\s+dari|sudah\s+terhindar\s+dari)\s+(?:diblokir|terblokir|dinonaktifkan|ditutup|dihentikan|dibekukan|dibatasi|ditangguhkan|disuspend|pemblokiran|penonaktifan|penutupan)\b|\bwill\s+not\s+be\s+(?:blocked|suspended|deactivated|disabled|closed|frozen|terminated|restricted)\b/i;
+
+  static #CONDITIONAL_COERCION_PATTERN =
+    /\b(?:agar|supaya|biar|jika\s+tidak|apabila\s+tidak|kalau\s+tidak|bila\s+tidak|unless|if\s+you\s+do\s+not|otherwise)\b/i;
+
+  static #ACCOUNT_THREAT_PATTERNS = [
+    /\b(?:akun|account|rekening|kartu|layanan|akses(?:\s+(?:akun|account|rekening|login|layanan))?|m-?banking|mobile\s+banking|dompet\s+digital|e-?wallet)\s+[\w\s./-]{0,35}?(?:(?:akan\s+(?:segera\s+|otomatis\s+)?|segera\s+|terancam\s+|telah\s+|sudah\s+|bakal\s+|terpaksa\s+)?(?:diblokir|terblokir|dinonaktifkan|ditutup|dihentikan|dibekukan|dibatasi|ditangguhkan|disuspend|dihapus)|akan\s+(?:kami\s+|sistem\s+)?(?:blokir|nonaktifkan|tutup|hentikan|bekukan|batasi|tangguhkan|hapus))\b/i,
+    /\b(?:(?:kami|sistem|pihak\s+\w+|admin)\s+)?(?:akan(?:\s+segera)?|terpaksa)\s+(?:(?:mem)?blokir|(?:me)?nonaktifkan|(?:me)?nutup|(?:meng)?hentikan|(?:mem)?bekukan|(?:mem)?batasi|(?:me)?nangguhkan)\s+(?:[\w-]+\s+){0,2}(?:akun|account|rekening|kartu|akses|layanan)\b/i,
+    /\b(?:memblokir|menonaktifkan|menutup|menghentikan|membekukan|membatasi|menangguhkan)\s+(?:[\w-]+\s+){0,2}(?:akun|account|rekening|akses|layanan)\s+(?:anda|nasabah|pengguna|sementara)\b/i,
+    /\b(?:agar|supaya|biar)\s+(?:akun|account|rekening|akses|layanan|kartu)(?:\s+[\w-]+){0,3}\s+tidak\s+(?:diblokir|terblokir|dinonaktifkan|ditutup|dihentikan|dibekukan|dibatasi|ditangguhkan|disuspend)\b/i,
+    /\b(?:jika|apabila|kalau|bila)\s+tidak\s+(?:segera\s+)?(?:melakukan\s+)?(?:verifikasi|konfirmasi|aktivasi|validasi|pembaruan|update|klik|login)[\s\S]{0,45}\b(?:akun|account|rekening|akses|layanan)\b/i,
+    /\b(?:ancaman|risiko|tindakan)?\s*(?:pemblokiran|penonaktifan|penutupan|penghentian|pembekuan|pembatasan|penangguhan)\s+(?:sementara\s+|permanen\s+)?(?:pada\s+|terhadap\s+)?(?:akun|account|rekening|akses(?:\s+akun)?|layanan)\b/i,
+    /\b(?:your\s+)?(?:bank\s+|user\s+)?(?:account|access(?:\s+to\s+your\s+account)?)\s+(?:has\s+been|will\s+be|may\s+be|is\s+(?:going\s+to\s+be|temporarily|permanently))\s+(?:blocked|suspended|deactivated|disabled|closed|terminated|frozen|locked|restricted)\b/i,
+    /\b(?:verify|confirm|update|secure)\s+(?:your\s+)?account[\s\S]{0,40}\b(?:avoid|prevent|before)\s+(?:suspension|blocking|closure|deactivation|termination|restriction)\b/i,
+    /\b(?:unless\s+you\s+(?:verify|confirm|update)|if\s+you\s+do\s+not\s+(?:verify|confirm|update))[\s\S]{0,45}\b(?:account|access)\s+(?:will\s+be|may\s+be)\s+(?:blocked|suspended|deactivated|closed|frozen|restricted|terminated)\b/i
+  ];
+
   #rules;
 
   /**
    * @param {Object} [options={}]
-   * @param {Array<Object>} [options.rules=[]] - Daftar aturan deteksi opsional (ekstensibel)
+   * @param {Array<Object>} [options.rules] - Daftar aturan deteksi opsional (override rules bawaan)
    */
   constructor(options = {}) {
     super(
@@ -1633,8 +1659,71 @@ class ScamDetector extends BaseDetector {
       }
       this.#rules = options.rules.map((rule) => ScamDetector.#validateRule(rule));
     } else {
-      this.#rules = [];
+      this.#rules = ScamDetector.#createDefaultRules();
     }
+  }
+
+  /**
+   * Membangun daftar rule bawaan ScamDetector.
+   * @returns {Array<Object>}
+   */
+  static #createDefaultRules() {
+    return [ScamDetector.#createAccountThreatRule()];
+  }
+
+  /**
+   * Rule deteksi ancaman pemblokiran, penonaktifan, pembekuan, penutupan,
+   * penghentian akses, dan pembatasan akun secara kontekstual (ID & EN).
+   * @returns {Object}
+   */
+  static #createAccountThreatRule() {
+    return {
+      id: 'account_threat',
+      name: 'Ancaman Pemblokiran atau Pembatasan Akun',
+      category: 'Tekanan & Ancaman',
+      severity: 'High',
+      weight: 26,
+      description:
+        'Pesan mengancam pemblokiran, penonaktifan, pembekuan, penutupan, atau pembatasan akses akun untuk memicu kepanikan agar korban segera menuruti instruksi.',
+      reason:
+        'Terdeteksi pola ancaman pemblokiran, penonaktifan, penutupan, pembekuan, atau penghentian akses akun disertai konteks penekanan.',
+      recommendation:
+        'Jangan panik dan jangan mengikuti instruksi pada pesan. Periksa status akun Anda secara langsung melalui aplikasi atau situs resmi layanan terkait.',
+      match(sentences) {
+        for (const sentence of sentences) {
+          if (ScamDetector.#isDescriptiveOrReassuranceSentence(sentence)) {
+            continue;
+          }
+          if (ScamDetector.#ACCOUNT_THREAT_PATTERNS.some((pattern) => pattern.test(sentence))) {
+            return sentence;
+          }
+        }
+        return null;
+      }
+    };
+  }
+
+  /**
+   * Mengenali kalimat edukatif deskriptif atau pernyataan jaminan aman yang bukan ancaman nyata.
+   * @param {string} sentence
+   * @returns {boolean}
+   */
+  static #isDescriptiveOrReassuranceSentence(sentence) {
+    const hasSolicitationOrUrl = ScamDetector.#DIRECT_SOLICITATION_OR_URL_PATTERN.test(sentence);
+    if (hasSolicitationOrUrl) {
+      return false;
+    }
+
+    const isDescriptiveEducation = ScamDetector.#DESCRIPTIVE_SCAM_EDUCATION_PATTERNS.some((re) =>
+      re.test(sentence)
+    );
+    if (isDescriptiveEducation) {
+      return true;
+    }
+
+    const isNegatedReassurance = ScamDetector.#NEGATED_THREAT_REASSURANCE_PATTERN.test(sentence);
+    const hasCoercionCondition = ScamDetector.#CONDITIONAL_COERCION_PATTERN.test(sentence);
+    return isNegatedReassurance && !hasCoercionCondition;
   }
 
   /**

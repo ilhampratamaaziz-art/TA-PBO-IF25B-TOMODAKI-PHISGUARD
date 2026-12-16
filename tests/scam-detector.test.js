@@ -25,7 +25,8 @@ describe('ScamDetector (Foundation — TASK #7A)', () => {
       assert.equal(detector.getCategory(), 'Pola Rekayasa Sosial');
       assert.ok(detector.getDescription().length > 0);
       assert.equal(detector.getMaxLength(), BaseDetector.DEFAULT_MAX_LENGTH);
-      assert.deepEqual(detector.getRegisteredRuleIds(), []);
+      assert.deepEqual(detector.getRegisteredRuleIds(), ['account_threat']);
+      assert.deepEqual(new ScamDetector({ rules: [] }).getRegisteredRuleIds(), []);
     });
 
     it('menjaga enkapsulasi daftar rule dan memvalidasi opsi konstruktor', () => {
@@ -33,7 +34,7 @@ describe('ScamDetector (Foundation — TASK #7A)', () => {
       const ids = detector.getRegisteredRuleIds();
       ids.push('injected_rule');
 
-      assert.deepEqual(detector.getRegisteredRuleIds(), []);
+      assert.deepEqual(detector.getRegisteredRuleIds(), ['account_threat']);
       assert.throws(() => new ScamDetector({ rules: 'bukan-array' }), TypeError);
       assert.throws(() => new ScamDetector({ rules: [null] }), TypeError);
       assert.throws(() => new ScamDetector({ rules: [{ id: '' }] }), TypeError);
@@ -203,6 +204,214 @@ describe('ScamDetector (Foundation — TASK #7A)', () => {
       const browserResult = browserScam.execute('Pesan uji browser');
       assert.equal(browserResult.length, 0);
       assert.deepEqual([...browserResult], []);
+
+      const browserThreat = browserScam.execute('Akun Anda akan segera diblokir.');
+      assert.equal(browserThreat.length, 1);
+      assert.equal(browserThreat[0].id, 'account_threat');
     });
+  });
+});
+
+describe('ScamDetector — Account Threat Detection (TASK #7B)', () => {
+  it('1. mendeteksi ancaman pemblokiran akun dan rekening', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Akun Anda akan segera diblokir.',
+      'Rekening m-banking Anda terancam diblokir sementara hari ini.',
+      'Sistem akan blokir akun Anda dalam 24 jam ke depan.'
+    ];
+
+    for (const msg of cases) {
+      const indicators = detector.execute(msg);
+      assert.equal(
+        indicators.some((ind) => ind.id === 'account_threat'),
+        true,
+        `Seharusnya mendeteksi account_threat pada: "${msg}"`
+      );
+    }
+  });
+
+  it('2. mendeteksi ancaman penonaktifan akun (termasuk istilah campuran EN/ID)', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Account Anda akan dinonaktifkan.',
+      'Layanan mobile banking Anda akan segera dinonaktifkan.'
+    ];
+
+    for (const msg of cases) {
+      const indicators = detector.execute(msg);
+      assert.equal(indicators.some((ind) => ind.id === 'account_threat'), true);
+    }
+  });
+
+  it('3. mendeteksi ancaman penutupan akun termasuk klausa kondisional', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Segera lakukan verifikasi agar akun tidak ditutup.',
+      'Rekening bank Anda akan ditutup secara permanen.'
+    ];
+
+    for (const msg of cases) {
+      const indicators = detector.execute(msg);
+      assert.equal(indicators.some((ind) => ind.id === 'account_threat'), true);
+    }
+  });
+
+  it('4. mendeteksi ancaman pembekuan akun', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Akun Anda terancam dibekukan.',
+      'Pembekuan akun Anda akan diproses otomatis jika tidak konfirmasi.'
+    ];
+
+    for (const msg of cases) {
+      const indicators = detector.execute(msg);
+      assert.equal(indicators.some((ind) => ind.id === 'account_threat'), true);
+    }
+  });
+
+  it('5. mendeteksi ancaman penghentian dan pembatasan akses akun', () => {
+    const detector = new ScamDetector();
+    const cases = [
+      'Akses akun Anda akan dihentikan jika tidak melakukan verifikasi.',
+      'Pembatasan terhadap akses akun akan segera diberlakukan.'
+    ];
+
+    for (const msg of cases) {
+      const indicators = detector.execute(msg);
+      assert.equal(indicators.some((ind) => ind.id === 'account_threat'), true);
+    }
+  });
+
+  it('6. mendeteksi variasi susunan kalimat dan pesan multi-kalimat dengan edukasi palsu', () => {
+    const detector = new ScamDetector();
+
+    const invertedConditional =
+      'Jika tidak segera melakukan verifikasi ulang hari ini, akses akun Anda terancam dibatasi.';
+    assert.equal(
+      detector.execute(invertedConditional).some((ind) => ind.id === 'account_threat'),
+      true
+    );
+
+    const mixedMultiSentence =
+      'Waspadai pesan palsu yang mengancam pemblokiran akun.\nAkun Anda akan segera diblokir jika tidak konfirmasi sekarang.';
+    const mixedResult = detector.execute(mixedMultiSentence);
+    assert.equal(mixedResult.length, 1);
+    assert.equal(mixedResult[0].id, 'account_threat');
+    assert.match(mixedResult[0].evidence, /Akun Anda akan segera diblokir/);
+  });
+
+  it('7. mendeteksi pesan ancaman akun berbahasa Inggris sederhana', () => {
+    const detector = new ScamDetector();
+    const englishCases = [
+      'Your account will be suspended if you do not verify immediately.',
+      'Access to your account has been restricted due to unusual login.',
+      'Verify your account now to prevent closure and deactivation.'
+    ];
+
+    for (const msg of englishCases) {
+      const indicators = detector.execute(msg);
+      assert.equal(
+        indicators.some((ind) => ind.id === 'account_threat'),
+        true,
+        `Seharusnya mendeteksi ancaman berbahasa Inggris pada: "${msg}"`
+      );
+    }
+  });
+
+  it('8. mencegah false positive pada pesan edukasi dan peringatan keamanan', () => {
+    const detector = new ScamDetector();
+    const educationalCases = [
+      'Waspadai pesan palsu yang mengancam pemblokiran akun.',
+      'Penipuan sering menggunakan ancaman akun diblokir.',
+      'Pelajari cara mengamankan akun Anda.',
+      'Fraudsters often threaten account suspension to create panic.'
+    ];
+
+    for (const msg of educationalCases) {
+      assert.deepEqual(
+        detector.execute(msg),
+        [],
+        `Pesan edukasi seharusnya tidak memicu indikator: "${msg}"`
+      );
+    }
+  });
+
+  it('9. mencegah false positive pada pesan informatif atau pernyataan aman yang sah', () => {
+    const detector = new ScamDetector();
+    const legitimateCases = [
+      'Akun saya tidak akan diblokir karena sudah terverifikasi.',
+      'Akun Anda telah berhasil diverifikasi dan siap digunakan kembali.',
+      'Jangan lupa menutup aplikasi kasir sebelum mengakhiri shift.',
+      'Your account will not be suspended because verification is complete.'
+    ];
+
+    for (const msg of legitimateCases) {
+      assert.deepEqual(
+        detector.execute(msg),
+        [],
+        `Pesan informatif sah seharusnya tidak memicu indikator: "${msg}"`
+      );
+    }
+  });
+
+  it('10. menangani input kosong dan tidak valid secara aman', () => {
+    const detector = new ScamDetector();
+
+    for (const bad of ['', '   \n\t ', '\u200B\uFEFF', null, undefined, NaN, 123, {}, []]) {
+      assert.deepEqual(detector.detect(bad), []);
+    }
+
+    assert.throws(() => detector.execute(null), TypeError);
+    assert.throws(() => detector.execute(NaN), TypeError);
+    assert.throws(() => detector.execute(''), RangeError);
+    assert.throws(() => detector.execute('   '), RangeError);
+  });
+
+  it('11. menghasilkan struktur indikator account_threat terstandar dan terintegrasi RiskCalculator & ScanResult', () => {
+    const detector = new ScamDetector();
+    const message = 'Akses akun Anda akan dihentikan jika tidak melakukan verifikasi.';
+    const indicators = detector.execute(message);
+
+    assert.equal(indicators.length, 1);
+    const ind = indicators[0];
+
+    const requiredKeys = [
+      'id',
+      'name',
+      'category',
+      'detector',
+      'severity',
+      'weight',
+      'description',
+      'reason',
+      'evidence',
+      'recommendation'
+    ];
+    for (const key of requiredKeys) {
+      assert.ok(Object.prototype.hasOwnProperty.call(ind, key), `Field "${key}" wajib ada`);
+    }
+
+    assert.equal(ind.id, 'account_threat');
+    assert.equal(ind.category, 'Tekanan & Ancaman');
+    assert.equal(ind.detector, 'ScamDetector');
+    assert.equal(ind.severity, 'High');
+    assert.equal(ind.weight, 26);
+
+    const calc = new RiskCalculator().calculate(indicators);
+    assert.equal(calc.score, 26);
+    assert.equal(calc.riskLevel, 'Medium');
+
+    const scanResult = new ScanResult({
+      message,
+      score: calc.score,
+      category: calc.category,
+      categoryKey: calc.categoryKey,
+      summary: calc.summary,
+      indicators,
+      recommendations: indicators.map((i) => i.recommendation),
+      scoreBreakdown: calc.breakdown
+    });
+    assert.equal(ScanResult.fromJSON(scanResult.toJSON()).score, 26);
   });
 });
