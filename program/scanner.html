@@ -69,3 +69,61 @@
           Analisis berjalan 100% lokal di browser
         </div>
       </div>
+      <!-- 2-Column Scanner Workspace -->
+      <div class="scanner-workspace">
+        <div>
+          <form id="scanner-form" novalidate>
+            <div class="scanner-panel">
+              <div class="scanner-input-wrap">
+                <label for="message-input" class="sr-only">Masukkan teks pesan yang ingin diperiksa</label>
+                <textarea
+                  id="message-input"
+                  class="scanner-textarea"
+                  placeholder="Tempelkan pesan di sini...&#10;&#10;Contoh: &quot;Akun m-Banking Anda akan diblokir hari ini. Segera verifikasi kode OTP di http://bca-verifikasi.xyz/login&quot;"
+                  aria-describedby="char-counter validation-alert"
+                ></textarea>
+                <div class="scanner-counter-row">
+                  <span>Input diperlakukan sebagai teks mentah (aman dari skrip)</span>
+                  <span class="char-counter" id="char-counter">0 / 5.000 karakter</span>
+                </div>
+              </div>
+
+              <div class="scanner-toolbar">
+                <div class="scanner-toolbar-left">
+                  <button type="button" class="btn btn-secondary btn-sm" id="clear-btn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M3 6h18"/>
+                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                    </svg>
+                    Hapus
+                  </button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="paste-btn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/>
+                      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+                    </svg>
+                    Tempel
+                  </button>
+                </div>
+
+                <button type="submit" class="btn btn-primary" id="scan-btn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"/>
+                    <path d="m21 21-4.3-4.3"/>
+                  </svg>
+                  Analisis Pesan
+                </button>
+              </div>
+            </div>
+
+            <div class="validation-alert" id="validation-alert" role="alert" aria-live="assertive">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="12" y1="8" x2="12" y2="12"/>
+                <line x1="12" y1="16" x2="12.01" y2="16"/>
+              </svg>
+              <span id="validation-message"></span>
+            </div>
+          </form>
+        </div>
