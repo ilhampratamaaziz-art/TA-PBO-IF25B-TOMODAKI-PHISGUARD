@@ -1,9 +1,11 @@
 /**
  * PhishGuard — RiskCalculator & ScanResult
  *
- * Modul model data hasil analisis dan mesin kalkulasi skor risiko.
- * Tahap 1 (Data Model): ScanResult dengan enkapsulasi penuh (#private fields),
- * sanitasi nilai numerik/timestamp, serta serialisasi JSON yang aman.
+ * Berisi:
+ * 1. ScanResult     : Model data hasil analisis yang terenkapsulasi penuh (#private fields).
+ * 2. RiskCalculator : Mesin penilaian risiko 0–100 dengan bobot terkonfigurasi,
+ *                     overlap dampening, klasifikasi Low/Medium/High/Critical,
+ *                     penjelasan skor risiko, dan proteksi penuh terhadap NaN/Infinity.
  */
 
 'use strict';
@@ -268,10 +270,420 @@ class ScanResult {
   }
 }
 
+/**
+ * Class RiskCalculator
+ * Menghitung skor risiko (0–100) dari daftar indikator deteksi secara deterministik.
+ *
+ * Rasional Bobot:
+ * - Pencurian kredensial langsung & spoofing domain (34–45) berdampak langsung
+ *   pada pengambilalihan akun sehingga berbobot tinggi.
+ * - Manipulasi rekayasa sosial (24–28) berbobot menengah-tinggi.
+ * - Sinyal pendukung seperti HTTP-only atau shortener (12–20) berbobot rendah-menengah
+ *   agar tidak memicu alarm berlebihan saat berdiri sendiri.
+ */
+class RiskCalculator {
+  static #FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+  #weights;
+  #overlapGroups;
+  #categories;
+
+  /**
+   * @param {Object<string, number>} [customWeights={}] - Override bobot indikator opsional
+   */
+  constructor(customWeights = {}) {
+    this.#weights = {
+      // Kredensial & data sensitif
+      otp_request: 45,
+      credential_request: 42,
+      personal_info_request: 26,
+
+      // Pola penipuan sosial (social engineering)
+      malicious_attachment: 34,
+      money_transfer: 28,
+      account_threat: 26,
+      fake_prize: 24,
+      scam_job_offer: 24,
+      scam_investment: 26,
+      scam_parcel: 24,
+      impersonation: 20,
+      urgency_pressure: 18,
+
+      // Karakteristik URL (indikasi lokal tanpa klaim berbahaya mutlak)
+      url_brand_lookalike: 34,
+      url_ip_address: 28,
+      url_homograph: 28,
+      url_suspicious_pattern: 20,
+      url_excessive_subdomains: 16,
+      url_shortener: 15,
+      url_http_only: 12
+    };
+
+    if (customWeights !== undefined && customWeights !== null) {
+      if (typeof customWeights !== 'object' || Array.isArray(customWeights)) {
+        throw new TypeError('customWeights harus berupa objek key-value bobot indikator.');
+      }
+      for (const [key, val] of Object.entries(customWeights)) {
+        this.setWeight(key, val);
+      }
+    }
+
+    // Grup overlap mencegah penghitungan ganda berlebihan saat indikator sejenis muncul bersamaan
+    this.#overlapGroups = {
+      credential_group: {
+        ids: ['otp_request', 'credential_request', 'personal_info_request'],
+        multipliers: [1.0, 0.55, 0.3],
+        maxContribution: 60
+      },
+      url_group: {
+        ids: [
+          'url_brand_lookalike',
+          'url_ip_address',
+          'url_homograph',
+          'url_suspicious_pattern',
+          'url_excessive_subdomains',
+          'url_shortener',
+          'url_http_only'
+        ],
+        multipliers: [1.0, 0.5, 0.4, 0.25, 0.15, 0.1, 0.1],
+        maxContribution: 52
+      },
+      lure_group: {
+        ids: ['money_transfer', 'fake_prize', 'scam_investment', 'scam_job_offer', 'scam_parcel'],
+        multipliers: [1.0, 0.6, 0.5, 0.4, 0.4],
+        maxContribution: 48
+      }
+    };
+
+    // Klasifikasi 4 tingkat risiko standar: Low, Medium, High, Critical
+    this.#categories = [
+      { min: 0, max: 24, level: 'Low', label: 'Low Risk', key: 'low' },
+      { min: 25, max: 54, level: 'Medium', label: 'Medium Risk', key: 'medium' },
+      { min: 55, max: 79, level: 'High', label: 'High Risk', key: 'high' },
+      { min: 80, max: 100, level: 'Critical', label: 'Critical Risk', key: 'critical' }
+    ];
+  }
+
+  /**
+   * Mengembalikan salinan bobot indikator saat ini (Encapsulation).
+   * @returns {Object<string, number>}
+   */
+  getWeights() {
+    return { ...this.#weights };
+  }
+
+  /**
+   * Mengembalikan salinan definisi klasifikasi Low, Medium, High, Critical.
+   * @returns {Array<{ min: number, max: number, level: string, label: string, key: string }>}
+   */
+  getCategories() {
+    return this.#categories.map((category) => ({ ...category }));
+  }
+
+  /**
+   * Mengatur bobot indikator dengan validasi ketat (0–100, finite, anti-prototype pollution).
+   * @param {string} indicatorId
+   * @param {number} weight
+   */
+  setWeight(indicatorId, weight) {
+    if (typeof indicatorId !== 'string' || !indicatorId.trim()) {
+      throw new TypeError('ID indikator harus berupa string non-kosong.');
+    }
+    const cleanId = indicatorId.trim();
+    if (RiskCalculator.#FORBIDDEN_KEYS.has(cleanId)) {
+      throw new Error(`ID indikator "${cleanId}" tidak diizinkan.`);
+    }
+    if (typeof weight === 'boolean' || weight === null || weight === '' || typeof weight === 'object') {
+      throw new RangeError('Bobot indikator harus berupa angka valid antara 0 dan 100.');
+    }
+    const numeric = Number(weight);
+    if (!Number.isFinite(numeric) || numeric < 0 || numeric > 100) {
+      throw new RangeError('Bobot indikator harus berada di antara 0 dan 100.');
+    }
+    this.#weights[cleanId] = Math.round(numeric);
+  }
+
+  /**
+   * Mendapatkan bobot efektif yang aman (tidak pernah NaN atau Infinity).
+   * @param {Object} indicator
+   * @returns {number}
+   */
+  getWeightFor(indicator) {
+    if (
+      indicator &&
+      typeof indicator === 'object' &&
+      !Array.isArray(indicator) &&
+      typeof indicator.id === 'string' &&
+      Object.prototype.hasOwnProperty.call(this.#weights, indicator.id)
+    ) {
+      return this.#weights[indicator.id];
+    }
+
+    const rawWeight = indicator && typeof indicator === 'object' ? indicator.weight : undefined;
+    if (typeof rawWeight === 'number' && Number.isFinite(rawWeight)) {
+      return Math.min(100, Math.max(0, Math.round(rawWeight)));
+    }
+    return 10;
+  }
+
+  /**
+   * Mengklasifikasikan skor 0–100 ke tingkat Low, Medium, High, atau Critical.
+   * @param {number} score
+   * @returns {{ level: string, label: string, key: string }}
+   */
+  classifyScore(score) {
+    const safeScore =
+      typeof score === 'number' && Number.isFinite(score)
+        ? Math.min(100, Math.max(0, Math.round(score)))
+        : 0;
+    const found = this.#categories.find((c) => safeScore >= c.min && safeScore <= c.max);
+    return found
+      ? { level: found.level, label: found.label, key: found.key }
+      : { level: 'Low', label: 'Low Risk', key: 'low' };
+  }
+
+  /**
+   * Menghitung skor risiko akhir dan penjelasan terstruktur dari daftar indikator.
+   * Menjamin hasil konsisten (order-independent) serta bebas NaN / Infinity.
+   * @param {Array<Object>} [indicators=[]]
+   * @returns {Object}
+   */
+  calculate(indicators = []) {
+    const emptyClassification = this.classifyScore(0);
+    if (!Array.isArray(indicators) || indicators.length === 0) {
+      return {
+        score: 0,
+        riskLevel: emptyClassification.level,
+        category: emptyClassification.label,
+        categoryKey: emptyClassification.key,
+        summary:
+          'Tidak ditemukan pola penipuan yang mencolok berdasarkan aturan deteksi lokal saat ini. Tetap pastikan keaslian pengirim sebelum bertindak.',
+        explanation:
+          'Skor 0/100 (Low): tidak ada indikator risiko yang terpicu oleh aturan deteksi lokal.',
+        breakdown: [],
+        synergyBonus: 0,
+        totalBaseWeight: 0,
+        overlapReduction: 0
+      };
+    }
+
+    // Deduplikasi deterministik berdasarkan id dan simpan bobot tertinggi
+    const uniqueMap = new Map();
+    for (const item of indicators) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      if (typeof item.id !== 'string' || !item.id.trim()) continue;
+
+      const cleanId = item.id.trim();
+      if (RiskCalculator.#FORBIDDEN_KEYS.has(cleanId)) continue;
+
+      const baseWeight = this.getWeightFor({ ...item, id: cleanId });
+      const existing = uniqueMap.get(cleanId);
+      if (!existing || baseWeight > existing.baseWeight) {
+        uniqueMap.set(cleanId, {
+          ...item,
+          id: cleanId,
+          name: typeof item.name === 'string' && item.name.trim() ? item.name.trim() : cleanId,
+          baseWeight
+        });
+      }
+    }
+
+    // Urutkan agar hasil identik tidak bergantung pada urutan masukan detector
+    const uniqueIndicators = Array.from(uniqueMap.values()).sort(
+      (a, b) => b.baseWeight - a.baseWeight || a.id.localeCompare(b.id)
+    );
+
+    if (uniqueIndicators.length === 0) {
+      return {
+        score: 0,
+        riskLevel: emptyClassification.level,
+        category: emptyClassification.label,
+        categoryKey: emptyClassification.key,
+        summary:
+          'Tidak ditemukan indikator valid pada masukan yang diberikan. Tetap verifikasi keaslian pengirim secara manual.',
+        explanation:
+          'Skor 0/100 (Low): tidak ada indikator valid yang dapat dihitung.',
+        breakdown: [],
+        synergyBonus: 0,
+        totalBaseWeight: 0,
+        overlapReduction: 0
+      };
+    }
+
+    const assignedIds = new Set();
+    const breakdown = [];
+    let totalScore = 0;
+    let totalBaseWeight = 0;
+
+    // 1. Evaluasi grup indikator tumpang tindih dengan overlap dampening
+    for (const [, group] of Object.entries(this.#overlapGroups)) {
+      const members = uniqueIndicators
+        .filter((ind) => group.ids.includes(ind.id))
+        .sort((a, b) => b.baseWeight - a.baseWeight || a.id.localeCompare(b.id));
+
+      if (members.length === 0) continue;
+
+      let groupRunningTotal = 0;
+      members.forEach((ind, index) => {
+        assignedIds.add(ind.id);
+        totalBaseWeight += ind.baseWeight;
+
+        const factor = group.multipliers[index] ?? 0.1;
+        const rawContribution = Math.round(ind.baseWeight * factor);
+        const remainingCap = Math.max(0, group.maxContribution - groupRunningTotal);
+        const applied = Math.min(rawContribution, remainingCap);
+        groupRunningTotal += applied;
+
+        let note = 'Bobot penuh';
+        if (applied < rawContribution) {
+          note = `Dibatasi plafon grup (maks ${group.maxContribution} poin)`;
+        } else if (factor < 1) {
+          note = `Disesuaikan (${Math.round(factor * 100)}%) untuk mencegah penghitungan ganda`;
+        }
+
+        breakdown.push({
+          id: ind.id,
+          label: ind.name,
+          baseWeight: ind.baseWeight,
+          appliedWeight: applied,
+          note
+        });
+      });
+
+      totalScore += groupRunningTotal;
+    }
+
+    // 2. Indikator di luar grup overlap mendapat bobot penuh
+    for (const ind of uniqueIndicators) {
+      if (assignedIds.has(ind.id)) continue;
+      totalBaseWeight += ind.baseWeight;
+      totalScore += ind.baseWeight;
+
+      breakdown.push({
+        id: ind.id,
+        label: ind.name,
+        baseWeight: ind.baseWeight,
+        appliedWeight: ind.baseWeight,
+        note: 'Bobot penuh'
+      });
+    }
+
+    const scoreBeforeSynergy = totalScore;
+    const overlapReduction = Math.max(0, totalBaseWeight - scoreBeforeSynergy);
+
+    // 3. Bonus sinergi lintas kategori risiko
+    const distinctCategories = new Set(
+      uniqueIndicators
+        .map((ind) => (typeof ind.category === 'string' ? ind.category.trim() : ''))
+        .filter(Boolean)
+    );
+
+    let synergyBonus = 0;
+    if (distinctCategories.size >= 4) {
+      synergyBonus = 12;
+    } else if (distinctCategories.size === 3) {
+      synergyBonus = 8;
+    } else if (
+      distinctCategories.size === 2 &&
+      uniqueIndicators.some((i) => i.id === 'otp_request' || i.id === 'credential_request')
+    ) {
+      synergyBonus = 6;
+    }
+
+    if (synergyBonus > 0) {
+      totalScore += synergyBonus;
+      breakdown.push({
+        id: 'multi_indicator_synergy',
+        label: `Kombinasi ${distinctCategories.size} kategori risiko berbeda`,
+        baseWeight: synergyBonus,
+        appliedWeight: synergyBonus,
+        note: 'Penguat risiko lintas kategori'
+      });
+    }
+
+    const safeTotal = Number.isFinite(totalScore) ? totalScore : 0;
+    const finalScore = Math.min(100, Math.max(0, Math.round(safeTotal)));
+    const { level, label, key } = this.classifyScore(finalScore);
+    const summary = this.#buildSummary(finalScore, key, uniqueIndicators.length);
+    const explanation = this.#buildExplanation({
+      finalScore,
+      level,
+      indicatorCount: uniqueIndicators.length,
+      totalBaseWeight,
+      overlapReduction,
+      synergyBonus,
+      rawTotal: Math.round(safeTotal)
+    });
+
+    return {
+      score: finalScore,
+      riskLevel: level,
+      category: label,
+      categoryKey: key,
+      summary,
+      explanation,
+      breakdown,
+      synergyBonus,
+      totalBaseWeight,
+      overlapReduction
+    };
+  }
+
+  /**
+   * Menyusun ringkasan hasil risiko dalam bahasa yang jujur dan mudah dipahami.
+   * @param {number} score
+   * @param {string} categoryKey
+   * @param {number} indicatorCount
+   * @returns {string}
+   */
+  #buildSummary(score, categoryKey, indicatorCount) {
+    switch (categoryKey) {
+      case 'critical':
+        return `Terdeteksi ${indicatorCount} indikator risiko kritis (skor ${score}/100) yang sangat identik dengan pola penipuan atau phishing. Jangan mengklik tautan atau membagikan data apa pun sebelum memverifikasi melalui kanal resmi.`;
+      case 'high':
+        return `Terdeteksi ${indicatorCount} indikator risiko tinggi (skor ${score}/100). Pesan memuat sinyal penipuan yang kuat—verifikasi informasi langsung lewat aplikasi atau situs resmi sebelum bertindak.`;
+      case 'medium':
+        return `Terdeteksi ${indicatorCount} indikator risiko sedang (skor ${score}/100). Terdapat beberapa elemen yang patut dicurigai dan perlu diperiksa ulang secara cermat sebelum merespons.`;
+      default:
+        return `Terdeteksi ${indicatorCount} indikator berisiko rendah (skor ${score}/100). Meski tergolong rendah menurut aturan lokal saat ini, tetap waspada terhadap pengirim yang tidak dikenal.`;
+    }
+  }
+
+  /**
+   * Menyusun penjelasan transparan mengenai bagaimana skor akhir dihitung.
+   * @param {Object} stats
+   * @returns {string}
+   */
+  #buildExplanation({
+    finalScore,
+    level,
+    indicatorCount,
+    totalBaseWeight,
+    overlapReduction,
+    synergyBonus,
+    rawTotal
+  }) {
+    const parts = [
+      `Skor ${finalScore}/100 (${level}) dihitung dari ${indicatorCount} indikator unik dengan total bobot dasar ${totalBaseWeight} poin`
+    ];
+    if (overlapReduction > 0) {
+      parts.push(`dikurangi ${overlapReduction} poin penyesuaian overlap`);
+    }
+    if (synergyBonus > 0) {
+      parts.push(`ditambah ${synergyBonus} poin bonus sinergi lintas kategori`);
+    }
+    if (rawTotal > 100) {
+      parts.push(`lalu dibatasi maksimum 100 poin (total mentah ${rawTotal})`);
+    }
+    return `${parts.join(', ')}.`;
+  }
+}
+
 // Kompatibilitas browser (global) dan Node.js (untuk automated unit testing)
 if (typeof window !== 'undefined') {
   window.ScanResult = ScanResult;
+  window.RiskCalculator = RiskCalculator;
 }
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { ScanResult };
+  module.exports = { ScanResult, RiskCalculator };
 }
