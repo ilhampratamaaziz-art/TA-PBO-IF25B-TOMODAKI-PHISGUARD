@@ -1,0 +1,297 @@
+Set-Content -Path "program/css/style.css" -Encoding UTF8 -Value @'
+
+/* ==========================================================================
+   PhishGuard — Dark Mode Cybersecurity Design System
+   Color System:
+     Background:       #070D1A
+     Surface:          #101B2E
+     Elevated Surface: #16243A
+     Primary Blue:     #2563EB
+     Electric Blue:    #00B8FF
+     Primary Text:     #F8FAFC
+     Secondary Text:   #94A3B8
+     Danger:           #EF4444
+     Warning:          #F59E0B
+     Success:          #22C55E
+   ========================================================================== */
+
+:root {
+    color-scheme: dark;
+
+    /* Core Dark Palette */
+    --color-bg: #070D1A;
+    --color-bg-deep: #050914;
+    --color-surface: #101B2E;
+    --color-surface-elevated: #16243A;
+    --color-surface-hover: #1C2D48;
+
+    Add-Content -Path "program/css/style.css" -Encoding UTF8 -Value @'
+
+    /* Brand Accent Tokens */
+    --color-primary: #2563EB;
+    --color-primary-hover: #1D4ED8;
+    --color-electric: #00B8FF;
+    --color-primary-soft: rgba(37, 99, 235, 0.16);
+    --color-electric-soft: rgba(0, 184, 255, 0.12);
+
+    /* Typography Colors */
+    --color-text: #F8FAFC;
+    --color-text-secondary: #94A3B8;
+    --color-text-muted: #94A3B8;
+    --color-text-dim: #7C8FA8;
+
+    /* Borders & Hairlines */
+    --color-border: rgba(148, 163, 184, 0.15);
+    --color-border-strong: rgba(148, 163, 184, 0.28);
+    --color-border-accent: rgba(0, 184, 255, 0.36);
+
+    /* Semantic Status Colors */
+    --color-danger: #EF4444;
+    --color-warning: #F59E0B;
+    --color-success: #22C55E;
+
+    /* Risk Badge & Gauge Tokens (High-Contrast Dark Mode) */
+    --risk-low-bg: rgba(34, 197, 94, 0.14);
+    --risk-low-text: #4ADE80;
+    --risk-low-border: rgba(34, 197, 94, 0.34);
+    --risk-low-stroke: #22C55E;
+
+    --risk-modlow-bg: rgba(0, 184, 255, 0.14);
+    --risk-modlow-text: #38BDF8;
+    --risk-modlow-border: rgba(0, 184, 255, 0.34);
+    --risk-modlow-stroke: #00B8FF;
+
+    --risk-medium-bg: rgba(245, 158, 11, 0.15);
+    --risk-medium-text: #FBBF24;
+    --risk-medium-border: rgba(245, 158, 11, 0.36);
+    --risk-medium-stroke: #F59E0B;
+
+    --risk-high-bg: rgba(249, 115, 22, 0.16);
+    --risk-high-text: #FB923C;
+    --risk-high-border: rgba(249, 115, 22, 0.38);
+    --risk-high-stroke: #F97316;
+
+    --risk-vhigh-bg: rgba(239, 68, 68, 0.16);
+    --risk-vhigh-text: #F87171;
+    --risk-vhigh-border: rgba(239, 68, 68, 0.4);
+    --risk-vhigh-stroke: #EF4444;
+
+    /* Typography */
+    --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+    /* Layout & Radius */
+    --container-max: 1160px;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+
+    /* Subtle Dark Shadows & Restrained Glows */
+    --shadow-sm: 0 4px 16px rgba(2, 6, 18, 0.4);
+    --shadow-md: 0 14px 36px rgba(2, 6, 18, 0.55);
+    --glow-blue: 0 0 24px rgba(37, 99, 235, 0.28);
+    --glow-electric: 0 0 18px rgba(0, 184, 255, 0.22);
+
+    /* Motion Curves */
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --dur-fast: 150ms;
+    --dur-base: 220ms;
+    --dur-slow: 360ms;
+}
+
+/* Reset & Base */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background-color: var(--color-bg);
+}
+
+body {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--color-text);
+    background-color: var(--color-bg);
+    background-image: radial-gradient(ellipse 80% 45% at 50% -10%,
+            rgba(37, 99, 235, 0.14),
+            transparent 65%);
+    background-repeat: no-repeat;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+main {
+    flex: 1;
+}
+
+img,
+svg {
+    display: block;
+    max-width: 100%;
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+button,
+input,
+textarea,
+select {
+    font: inherit;
+    color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-electric);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.container {
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: 24px;
+}
+
+/* ==========================================================================
+   Navigation Bar (Active Bottom Glow Indicator)
+   ========================================================================== */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background-color: rgba(7, 13, 26, 0.92);
+  border-bottom: 1px solid var(--color-border);
+  backdrop-filter: blur(10px);
+}
+
+.nav-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 70px;
+  gap: 20px;
+}
+
+.brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.18rem;
+  letter-spacing: -0.02em;
+  color: var(--color-text);
+}
+
+.brand-logo {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 8px rgba(0, 184, 255, 0.25));
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .brand-link:hover .brand-logo {
+    transform: scale(1.06);
+  }
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  height: 70px;
+}
+
+.nav-links li {
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 100%;
+  padding: 0 16px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  transition: color var(--dur-fast) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nav-link:hover {
+    color: var(--color-text);
+  }
+}
+
+.nav-link.active {
+  color: var(--color-text);
+  font-weight: 600;
+  background: linear-gradient(180deg, transparent 35%, rgba(0, 184, 255, 0.12) 100%);
+}
+
+.nav-link.active::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background-color: var(--color-electric);
+  box-shadow: 0 -2px 10px rgba(0, 184, 255, 0.55);
+}
+
+.nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background-color: var(--color-primary);
+  color: var(--color-text);
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.nav-badge:empty,
+.nav-badge[data-count="0"] {
+  display: none;
+}
