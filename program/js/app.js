@@ -96,7 +96,6 @@ class PhishGuardApp {
   #historyQuery;
   #activeDemoPreset;
   #demoCache;
-  #demoTabsBound;
 
   /**
    * @param {Object} [options={}]
@@ -153,7 +152,6 @@ class PhishGuardApp {
     this.#historyQuery = '';
     this.#activeDemoPreset = null;
     this.#demoCache = new Map();
-    this.#demoTabsBound = false;
 
     // Resolusi document opsional tanpa crash di Node.js
     if (Object.prototype.hasOwnProperty.call(opts, 'document')) {
@@ -932,6 +930,20 @@ class PhishGuardApp {
       this.#lastError = null;
       this.#lastResultSaved = false;
       this.#activeDetailId = null;
+      this.#historyFilter = 'all';
+      this.#historyQuery = '';
+      const searchInput = this.#getElement('history-search');
+      if (searchInput) {
+        searchInput.value = '';
+      }
+      if (this.#document && typeof this.#document.querySelectorAll === 'function') {
+        const filterButtons = this.#document.querySelectorAll('.filter-btn[data-filter]');
+        for (const btn of filterButtons) {
+          if (!btn || !btn.classList) continue;
+          const val = btn.getAttribute ? btn.getAttribute('data-filter') : '';
+          btn.classList.toggle('active', val === 'all');
+        }
+      }
       this.#updateSaveButtonUi();
       this.#syncHistoryViews();
       this.#showToast('Seluruh riwayat pemindaian berhasil dihapus.', 'info');
@@ -1558,6 +1570,7 @@ class PhishGuardApp {
     if (clearBtn && typeof clearBtn.addEventListener === 'function') {
       clearBtn.addEventListener('click', () => {
         if (messageInput) messageInput.value = '';
+        this.#lastError = null;
         this.#updateCharacterCounter(0);
         this.#clearValidationAlert();
         this.#clearActiveResultForFailure();
@@ -1692,21 +1705,18 @@ class PhishGuardApp {
       });
     }
 
-    if (!this.#demoTabsBound) {
-      this.#demoTabsBound = true;
-      const demoTabs = this.#queryDashboardTabs();
-      for (const tab of demoTabs) {
-        if (tab && typeof tab.addEventListener === 'function') {
-          tab.addEventListener('click', () => {
-            const preset =
-              typeof tab.getAttribute === 'function'
-                ? tab.getAttribute('data-demo-preset')
-                : tab.dataset?.demoPreset;
-            if (preset) {
-              this.runDashboardDemo(preset);
-            }
-          });
-        }
+    const demoTabs = this.#queryDashboardTabs();
+    for (const tab of demoTabs) {
+      if (tab && typeof tab.addEventListener === 'function') {
+        tab.addEventListener('click', () => {
+          const preset =
+            typeof tab.getAttribute === 'function'
+              ? tab.getAttribute('data-demo-preset')
+              : tab.dataset?.demoPreset;
+          if (preset) {
+            this.runDashboardDemo(preset);
+          }
+        });
       }
     }
   }
@@ -1934,35 +1944,43 @@ class PhishGuardApp {
       : 0;
 
     const derivedKey =
-      score >= 75
+      score >= 80
         ? 'critical'
-        : score >= 50
+        : score >= 55
           ? 'high'
           : score >= 25
             ? 'medium'
             : 'low';
 
     const rawCategoryKey =
-      typeof rawResult.categoryKey === 'string' && rawResult.categoryKey.trim()
+      typeof rawResult.categoryKey === 'string' && /^[a-z0-9-]+$/.test(rawResult.categoryKey.trim().toLowerCase())
         ? rawResult.categoryKey.trim().toLowerCase()
         : '';
 
     const validKeys = new Set(['low', 'medium', 'high', 'critical']);
     const categoryKey = validKeys.has(rawCategoryKey) ? rawCategoryKey : derivedKey;
 
-    const categoryLabels = Object.freeze({
+    const riskLevelLabels = Object.freeze({
       low: 'Low',
       medium: 'Medium',
       high: 'High',
       critical: 'Critical'
     });
+    const categoryLabels = Object.freeze({
+      low: 'Low Risk',
+      medium: 'Medium Risk',
+      high: 'High Risk',
+      critical: 'Critical Risk'
+    });
 
     const rawCategory =
       typeof rawResult.category === 'string' && rawResult.category.trim()
         ? rawResult.category.trim()
-        : typeof rawResult.riskLevel === 'string' && rawResult.riskLevel.trim()
-          ? rawResult.riskLevel.trim()
-          : '';
+        : '';
+    const riskLevel =
+      typeof rawResult.riskLevel === 'string' && rawResult.riskLevel.trim()
+        ? rawResult.riskLevel.trim()
+        : riskLevelLabels[categoryKey];
     const category = rawCategory || categoryLabels[categoryKey];
 
     const rawIndicators = Array.isArray(rawResult.indicators) ? rawResult.indicators : [];
@@ -2007,6 +2025,7 @@ class PhishGuardApp {
 
     return {
       score,
+      riskLevel,
       category,
       categoryKey,
       summary,
@@ -2051,7 +2070,7 @@ class PhishGuardApp {
       if (captionEl) {
         captionEl.textContent = errorMessage || 'Analisis simulasi tidak tersedia.';
       }
-      this.#updateDemoRiskBadge(badgeEl, 'error', 'Error');
+      this.#updateBadgeStyle(badgeEl, 'Error', 'error');
       this.#renderDemoTags(tagsEl, {
         ok: false,
         errorMessage: errorMessage || 'Mesin deteksi tidak tersedia.'
@@ -2066,11 +2085,11 @@ class PhishGuardApp {
     if (captionEl) {
       captionEl.textContent =
         snapshot.indicatorCount === 0
-          ? `${snapshot.category} Risk • Aman (0 indikator) — ${snapshot.summary}`
-          : `${snapshot.category} Risk • ${snapshot.indicatorCount} indikator — ${snapshot.summary}`;
+          ? `${snapshot.category} • Aman (0 indikator) — ${snapshot.summary}`
+          : `${snapshot.category} • ${snapshot.indicatorCount} indikator — ${snapshot.summary}`;
     }
 
-    this.#updateDemoRiskBadge(badgeEl, snapshot.categoryKey, snapshot.category);
+    this.#updateBadgeStyle(badgeEl, snapshot.category, snapshot.categoryKey);
     this.#renderDemoTags(tagsEl, {
       ok: true,
       snapshot
@@ -2119,45 +2138,6 @@ class PhishGuardApp {
   }
 
   /**
-   * Memperbarui badge risiko demo secara aman tanpa menebak helper eksternal.
-   * @param {Object | null} badgeEl
-   * @param {string} riskKey
-   * @param {string} label
-   */
-  #updateDemoRiskBadge(badgeEl, riskKey, label) {
-    if (!badgeEl) {
-      return;
-    }
-
-    const safeKey =
-      typeof riskKey === 'string' && riskKey.trim()
-        ? riskKey.trim().toLowerCase()
-        : 'low';
-
-    badgeEl.textContent =
-      typeof label === 'string' && label.trim() ? label.trim() : 'Low';
-
-    if (typeof badgeEl.setAttribute === 'function') {
-      badgeEl.setAttribute('data-risk', safeKey);
-    }
-
-    if (badgeEl.classList) {
-      if (typeof badgeEl.classList.remove === 'function') {
-        badgeEl.classList.remove(
-          'risk-badge--low',
-          'risk-badge--medium',
-          'risk-badge--high',
-          'risk-badge--critical',
-          'risk-badge--error'
-        );
-      }
-      if (typeof badgeEl.classList.add === 'function') {
-        badgeEl.classList.add(`risk-badge--${safeKey}`);
-      }
-    }
-  }
-
-  /**
    * Merender daftar tag indikator dan status aman demo menggunakan DOM API aman.
    * @param {Object | null} tagsEl
    * @param {Object} state
@@ -2167,10 +2147,8 @@ class PhishGuardApp {
       return;
     }
 
-    while (tagsEl.firstChild && typeof tagsEl.removeChild === 'function') {
-      tagsEl.removeChild(tagsEl.firstChild);
-    }
-    if (Array.isArray(tagsEl.children) && typeof tagsEl.removeChild !== 'function') {
+    this.#clearElementChildren(tagsEl);
+    if (Array.isArray(tagsEl.children) && tagsEl.children.length > 0 && typeof tagsEl.removeChild !== 'function') {
       tagsEl.children.length = 0;
     }
 
@@ -2224,6 +2202,7 @@ class PhishGuardApp {
       snapshot: outcome.snapshot
         ? {
             score: outcome.snapshot.score,
+            riskLevel: outcome.snapshot.riskLevel,
             category: outcome.snapshot.category,
             categoryKey: outcome.snapshot.categoryKey,
             summary: outcome.snapshot.summary,
@@ -2481,18 +2460,24 @@ class PhishGuardApp {
 
   #updateBadgeStyle(badgeEl, label, categoryKey) {
     if (!badgeEl) return;
-    badgeEl.textContent = label;
+    const safeKey =
+      typeof categoryKey === 'string' && categoryKey.trim()
+        ? categoryKey.trim().toLowerCase()
+        : 'low';
+    badgeEl.textContent =
+      typeof label === 'string' && label.trim() ? label.trim() : 'Low Risk';
     if (badgeEl.classList) {
       badgeEl.classList.remove(
         'risk-badge--low',
         'risk-badge--medium',
         'risk-badge--high',
-        'risk-badge--critical'
+        'risk-badge--critical',
+        'risk-badge--error'
       );
-      badgeEl.classList.add(`risk-badge--${categoryKey || 'low'}`);
+      badgeEl.classList.add(`risk-badge--${safeKey}`);
     }
     if (typeof badgeEl.setAttribute === 'function') {
-      badgeEl.setAttribute('data-risk', categoryKey || 'low');
+      badgeEl.setAttribute('data-risk', safeKey);
     }
   }
 
@@ -2718,7 +2703,7 @@ class PhishGuardApp {
       (this.#historyFilter && this.#historyFilter !== 'all') ||
       (typeof this.#historyQuery === 'string' && this.#historyQuery.trim().length > 0);
     if (resetFiltersBtn && resetFiltersBtn.classList) {
-      resetFiltersBtn.classList.toggle('is-hidden', !hasActiveFilter);
+      resetFiltersBtn.classList.toggle('is-hidden', !hasActiveFilter || stats.totalScans === 0);
     }
 
     if (!tbody || typeof this.#document.createElement !== 'function') return;

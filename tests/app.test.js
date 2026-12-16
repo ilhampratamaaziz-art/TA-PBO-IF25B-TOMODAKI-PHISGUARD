@@ -1914,4 +1914,161 @@ describe('PhishGuardApp (Application Layer)', () => {
       assert.equal(/\.innerHTML\s*=/.test(appSource), false);
     });
   });
+
+  describe('Audit Integrasi Lintas Halaman (Phase 1)', () => {
+    it('menyelaraskan urutan 5 script defer dan tautan navigasi pada index.html, scanner.html, dan history.html', () => {
+      const expectedScripts = [
+        'js/risk-calculator.js',
+        'js/detector.js',
+        'js/detection-engine.js',
+        'js/history.js',
+        'js/app.js'
+      ];
+
+      for (const page of ['index.html', 'scanner.html', 'history.html']) {
+        const html = fs.readFileSync(path.join(__dirname, '..', 'program', page), 'utf8');
+        const matches = Array.from(
+          html.matchAll(/<script\b([^>]*)src=["']([^"']+)["'][^>]*><\/script>/gi)
+        );
+        assert.deepEqual(
+          matches.map((m) => m[2]),
+          expectedScripts,
+          `Urutan script pada ${page} harus konsisten`
+        );
+        for (const m of matches) {
+          assert.match(m[1], /\bdefer\b/i, `Script ${m[2]} pada ${page} wajib memakai defer`);
+        }
+        assert.match(html, /href=["']index\.html["']/i, `${page} harus memiliki tautan ke index.html`);
+        assert.match(html, /href=["']scanner\.html["']/i, `${page} harus memiliki tautan ke scanner.html`);
+        assert.match(html, /href=["']history\.html["']/i, `${page} harus memiliki tautan ke history.html`);
+        assert.match(html, /data-history-count/i, `${page} harus memiliki badge data-history-count`);
+      }
+    });
+
+    it('menyelaraskan ambang skor RiskCalculator pada demo dashboard (80/55/25) tanpa teks "Risk Risk" ganda', () => {
+      const thresholdEngine = {
+        analyzeDetailed(msg) {
+          const score = msg.includes('75') ? 75 : 54;
+          return {
+            status: 'success',
+            ok: true,
+            result: {
+              score,
+              summary: 'Ringkasan ambang skor.',
+              indicators: [{ id: 'otp_request', name: 'Permintaan OTP', category: 'Kredensial', severity: 'High' }]
+            }
+          };
+        }
+      };
+
+      const badge = createMockElement('span');
+      const caption = createMockElement('div');
+      const fakeDoc = {
+        getElementById(id) {
+          if (id === 'demo-risk-badge') return badge;
+          if (id === 'demo-score-caption') return caption;
+          if (id === 'demo-message-text') return createMockElement('p');
+          if (id === 'demo-score-num') return createMockElement('span');
+          if (id === 'demo-tags') return createMockElement('div');
+          return null;
+        },
+        createElement: createMockElement,
+        querySelectorAll: () => []
+      };
+
+      const app = new PhishGuardApp({
+        detectionEngine: thresholdEngine,
+        historyManager: null,
+        document: fakeDoc,
+        sampleMessages: {
+          otp: 'Uji skor 75 batas High',
+          prize: 'Uji skor 54 batas Medium'
+        },
+        toastDurationMs: 0
+      });
+
+      const res75 = app.runDashboardDemo('otp');
+      assert.equal(res75.snapshot.riskLevel, 'High');
+      assert.equal(res75.snapshot.category, 'High Risk');
+      assert.equal(res75.snapshot.categoryKey, 'high');
+      assert.equal(badge.textContent, 'High Risk');
+      assert.equal(caption.textContent.includes('Risk Risk'), false);
+
+      const res54 = app.runDashboardDemo('prize');
+      assert.equal(res54.snapshot.riskLevel, 'Medium');
+      assert.equal(res54.snapshot.category, 'Medium Risk');
+      assert.equal(res54.snapshot.categoryKey, 'medium');
+    });
+
+    it('mengatur ulang state filter saat clearHistory dan menghapus error scanner saat clear-btn diklik', () => {
+      const storage = createFakeStorage();
+      const history = new HistoryManager({ storage });
+      const engine = new DetectionEngine();
+      history.save(engine.analyze('Akun diblokir, kirim OTP 123456 sekarang.'));
+
+      const searchInput = createMockElement('input');
+      const resetFiltersBtn = createMockElement('button');
+      const clearAllBtn = createMockElement('button');
+      const historyTbody = createMockElement('tbody');
+      const filterAll = createMockElement('button');
+      filterAll.setAttribute('data-filter', 'all');
+      const filterHigh = createMockElement('button');
+      filterHigh.setAttribute('data-filter', 'high');
+      filterHigh.classList.add('active');
+
+      const scannerForm = createMockElement('form');
+      const messageInput = createMockElement('textarea');
+      const clearBtn = createMockElement('button');
+      const validationAlert = createMockElement('div');
+      const validationMsg = createMockElement('span');
+
+      const byId = new Map([
+        ['history-search', searchInput],
+        ['reset-history-filters-btn', resetFiltersBtn],
+        ['clear-all-history-btn', clearAllBtn],
+        ['history-tbody', historyTbody],
+        ['scanner-form', scannerForm],
+        ['message-input', messageInput],
+        ['clear-btn', clearBtn],
+        ['validation-alert', validationAlert],
+        ['validation-message', validationMsg]
+      ]);
+
+      const fakeDoc = {
+        getElementById: (id) => byId.get(id) || null,
+        createElement: createMockElement,
+        querySelectorAll(sel) {
+          if (sel === '.filter-btn[data-filter]') return [filterAll, filterHigh];
+          return [];
+        }
+      };
+
+      const app = new PhishGuardApp({
+        detectionEngine: engine,
+        historyManager: history,
+        document: fakeDoc,
+        autoSave: false,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      // Aktifkan filter & pencarian lalu clearHistory -> filter & reset button ikut bersih
+      filterHigh.dispatchEvent({ type: 'click' });
+      searchInput.value = 'OTP';
+      searchInput.dispatchEvent({ type: 'input' });
+      assert.equal(resetFiltersBtn.classList.contains('is-hidden'), false);
+
+      app.clearHistory();
+      assert.equal(searchInput.value, '');
+      assert.equal(filterAll.classList.contains('active'), true);
+      assert.equal(filterHigh.classList.contains('active'), false);
+      assert.equal(resetFiltersBtn.classList.contains('is-hidden'), true);
+
+      // Trigger error validasi di scanner lalu klik clear-btn -> lastError ikut bersih
+      app.scan('');
+      assert.ok(app.getState().lastError);
+      clearBtn.dispatchEvent({ type: 'click' });
+      assert.equal(app.getState().lastError, null);
+    });
+  });
 });
