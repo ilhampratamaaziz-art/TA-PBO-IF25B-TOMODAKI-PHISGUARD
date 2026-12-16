@@ -1,4 +1,5 @@
 Set-Content -Path "program/css/style.css" -Encoding UTF8 -Value @'
+
 /* ==========================================================================
    PhishGuard — Dark Mode Cybersecurity Design System
    Color System:
@@ -15,119 +16,140 @@ Set-Content -Path "program/css/style.css" -Encoding UTF8 -Value @'
    ========================================================================== */
 
 :root {
-  color-scheme: dark;
+    color-scheme: dark;
 
-  /* Core Dark Palette */
-  --color-bg: #070D1A;
-  --color-bg-deep: #050914;
-  --color-surface: #101B2E;
-  --color-surface-elevated: #16243A;
-  --color-surface-hover: #1C2D48;
+    /* Core Dark Palette */
+    --color-bg: #070D1A;
+    --color-bg-deep: #050914;
+    --color-surface: #101B2E;
+    --color-surface-elevated: #16243A;
+    --color-surface-hover: #1C2D48;
 
-Add-Content -Path "program/css/style.css" -Encoding UTF8 -Value @'
+    Add-Content -Path "program/css/style.css" -Encoding UTF8 -Value @'
 
-  /* Brand Accent Tokens */
-  --color-primary: #2563EB;
-  --color-primary-hover: #1D4ED8;
-  --color-electric: #00B8FF;
-  --color-primary-soft: rgba(37, 99, 235, 0.16);
-  --color-electric-soft: rgba(0, 184, 255, 0.12);
+    /* Brand Accent Tokens */
+    --color-primary: #2563EB;
+    --color-primary-hover: #1D4ED8;
+    --color-electric: #00B8FF;
+    --color-primary-soft: rgba(37, 99, 235, 0.16);
+    --color-electric-soft: rgba(0, 184, 255, 0.12);
 
-  /* Typography Colors */
-  --color-text: #F8FAFC;
-  --color-text-secondary: #94A3B8;
-  --color-text-muted: #94A3B8;
-  --color-text-dim: #7C8FA8;
+    /* Typography Colors */
+    --color-text: #F8FAFC;
+    --color-text-secondary: #94A3B8;
+    --color-text-muted: #94A3B8;
+    --color-text-dim: #7C8FA8;
 
-  /* Borders & Hairlines */
-  --color-border: rgba(148, 163, 184, 0.15);
-  --color-border-strong: rgba(148, 163, 184, 0.28);
-  --color-border-accent: rgba(0, 184, 255, 0.36);
+    /* Borders & Hairlines */
+    --color-border: rgba(148, 163, 184, 0.15);
+    --color-border-strong: rgba(148, 163, 184, 0.28);
+    --color-border-accent: rgba(0, 184, 255, 0.36);
 
-  /* Semantic Status Colors */
-  --color-danger: #EF4444;
-  --color-warning: #F59E0B;
-  --color-success: #22C55E;
+    /* Semantic Status Colors */
+    --color-danger: #EF4444;
+    --color-warning: #F59E0B;
+    --color-success: #22C55E;
 
-  /* Risk Badge & Gauge Tokens (High-Contrast Dark Mode) */
-  --risk-low-bg: rgba(34, 197, 94, 0.14);
-  --risk-low-text: #4ADE80;
-  --risk-low-border: rgba(34, 197, 94, 0.34);
-  --risk-low-stroke: #22C55E;
+    /* Risk Badge & Gauge Tokens (High-Contrast Dark Mode) */
+    --risk-low-bg: rgba(34, 197, 94, 0.14);
+    --risk-low-text: #4ADE80;
+    --risk-low-border: rgba(34, 197, 94, 0.34);
+    --risk-low-stroke: #22C55E;
 
-  --risk-modlow-bg: rgba(0, 184, 255, 0.14);
-  --risk-modlow-text: #38BDF8;
-  --risk-modlow-border: rgba(0, 184, 255, 0.34);
-  --risk-modlow-stroke: #00B8FF;
+    --risk-modlow-bg: rgba(0, 184, 255, 0.14);
+    --risk-modlow-text: #38BDF8;
+    --risk-modlow-border: rgba(0, 184, 255, 0.34);
+    --risk-modlow-stroke: #00B8FF;
 
-  --risk-medium-bg: rgba(245, 158, 11, 0.15);
-  --risk-medium-text: #FBBF24;
-  --risk-medium-border: rgba(245, 158, 11, 0.36);
-  --risk-medium-stroke: #F59E0B;
+    --risk-medium-bg: rgba(245, 158, 11, 0.15);
+    --risk-medium-text: #FBBF24;
+    --risk-medium-border: rgba(245, 158, 11, 0.36);
+    --risk-medium-stroke: #F59E0B;
 
-  --risk-high-bg: rgba(249, 115, 22, 0.16);
-  --risk-high-text: #FB923C;
-  --risk-high-border: rgba(249, 115, 22, 0.38);
-  --risk-high-stroke: #F97316;
+    --risk-high-bg: rgba(249, 115, 22, 0.16);
+    --risk-high-text: #FB923C;
+    --risk-high-border: rgba(249, 115, 22, 0.38);
+    --risk-high-stroke: #F97316;
 
-  --risk-vhigh-bg: rgba(239, 68, 68, 0.16);
-  --risk-vhigh-text: #F87171;
-  --risk-vhigh-border: rgba(239, 68, 68, 0.4);
-  --risk-vhigh-stroke: #EF4444;
+    --risk-vhigh-bg: rgba(239, 68, 68, 0.16);
+    --risk-vhigh-text: #F87171;
+    --risk-vhigh-border: rgba(239, 68, 68, 0.4);
+    --risk-vhigh-stroke: #EF4444;
 
-  /* Typography */
-  --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    /* Typography */
+    --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Layout & Radius */
-  --container-max: 1160px;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+    /* Layout & Radius */
+    --container-max: 1160px;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
 
-  /* Subtle Dark Shadows & Restrained Glows */
-  --shadow-sm: 0 4px 16px rgba(2, 6, 18, 0.4);
-  --shadow-md: 0 14px 36px rgba(2, 6, 18, 0.55);
-  --glow-blue: 0 0 24px rgba(37, 99, 235, 0.28);
-  --glow-electric: 0 0 18px rgba(0, 184, 255, 0.22);
+    /* Subtle Dark Shadows & Restrained Glows */
+    --shadow-sm: 0 4px 16px rgba(2, 6, 18, 0.4);
+    --shadow-md: 0 14px 36px rgba(2, 6, 18, 0.55);
+    --glow-blue: 0 0 24px rgba(37, 99, 235, 0.28);
+    --glow-electric: 0 0 18px rgba(0, 184, 255, 0.22);
 
-  /* Motion Curves */
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --dur-fast: 150ms;
-  --dur-base: 220ms;
-  --dur-slow: 360ms;
+    /* Motion Curves */
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --dur-fast: 150ms;
+    --dur-base: 220ms;
+    --dur-slow: 360ms;
 }
 
 /* Reset & Base */
 *,
 *::before,
 *::after {
-  box-sizing: border-box;
+    box-sizing: border-box;
 }
 
 html {
-  scroll-behavior: smooth;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  background-color: var(--color-bg);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background-color: var(--color-bg);
 }
 
 body {
-  margin: 0;
-  font-family: var(--font-body);
-  font-size: 16px;
-  line-height: 1.6;
-  color: var(--color-text);
-  background-color: var(--color-bg);
-  background-image: radial-gradient(
-    ellipse 80% 45% at 50% -10%,
-    rgba(37, 99, 235, 0.14),
-    transparent 65%
-  );
-  background-repeat: no-repeat;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--color-text);
+    background-color: var(--color-bg);
+    background-image: radial-gradient(ellipse 80% 45% at 50% -10%,
+            rgba(37, 99, 235, 0.14),
+            transparent 65%);
+    background-repeat: no-repeat;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+main {
+    flex: 1;
+}
+
+img,
+svg {
+    display: block;
+    max-width: 100%;
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+button,
+input,
+textarea,
+select {
+    font: inherit;
+    color: inherit;
 }
