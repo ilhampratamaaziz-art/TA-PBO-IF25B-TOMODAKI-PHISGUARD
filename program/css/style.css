@@ -177,3 +177,23 @@ select {
   margin-inline: auto;
   padding-inline: 24px;
 }
+
+/* ==========================================================================
+   Navigation Bar (Active Bottom Glow Indicator)
+   ========================================================================== */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background-color: rgba(7, 13, 26, 0.92);
+  border-bottom: 1px solid var(--color-border);
+  backdrop-filter: blur(10px);
+}
+
+.nav-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 70px;
+  gap: 20px;
+}
