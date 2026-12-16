@@ -23,4 +23,23 @@ Set-Content -Path "program/css/style.css" -Encoding UTF8 -Value @'
   --color-surface: #101B2E;
   --color-surface-elevated: #16243A;
   --color-surface-hover: #1C2D48;
-'@
+
+Add-Content -Path "program/css/style.css" -Encoding UTF8 -Value @'
+
+  /* Brand Accent Tokens */
+  --color-primary: #2563EB;
+  --color-primary-hover: #1D4ED8;
+  --color-electric: #00B8FF;
+  --color-primary-soft: rgba(37, 99, 235, 0.16);
+  --color-electric-soft: rgba(0, 184, 255, 0.12);
+
+  /* Typography Colors */
+  --color-text: #F8FAFC;
+  --color-text-secondary: #94A3B8;
+  --color-text-muted: #94A3B8;
+  --color-text-dim: #7C8FA8;
+
+  /* Borders & Hairlines */
+  --color-border: rgba(148, 163, 184, 0.15);
+  --color-border-strong: rgba(148, 163, 184, 0.28);
+  --color-border-accent: rgba(0, 184, 255, 0.36);
