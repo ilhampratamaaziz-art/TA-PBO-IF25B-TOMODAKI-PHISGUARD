@@ -37,9 +37,12 @@ jobs:
 
       - name: Check JavaScript syntax
         run: |
-          for file in program/js/*.js tests/*.js; do
+          for file in program/js/*.js scripts/*.js tests/*.js; do
             node --check "$file"
           done
+
+      - name: Run project quality assurance checks
+        run: node scripts/qa-check.js
 
       - name: Run full test suite
         run: node --test

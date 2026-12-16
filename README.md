@@ -220,6 +220,10 @@ node --test tests/ui-responsive.test.js
 
 # Verifikasi optimasi cache HistoryManager, DocumentFragment batching, & benchmark
 node --test tests/performance.test.js
+
+# Pemeriksaan kualitas struktur proyek, urutan script HTML, CSS, aset, & keamanan statis
+node scripts/qa-check.js
+node --test tests/qa-check.test.js
 ```
 
 ## 14. Contoh Input untuk Demonstrasi
