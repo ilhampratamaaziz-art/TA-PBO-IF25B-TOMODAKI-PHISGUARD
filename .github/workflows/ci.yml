@@ -1,0 +1,50 @@
+name: PHISHGUARD CI
+
+on:
+  push:
+    branches:
+      - feature/gian-javascript
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  ci-checks:
+    name: Test & Quality Checks (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['20.x', '22.x']
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Verify Node.js runtime
+        run: node -v
+
+      - name: Check JavaScript syntax
+        run: |
+          for file in program/js/*.js tests/*.js; do
+            node --check "$file"
+          done
+
+      - name: Run full test suite
+        run: node --test
+
+      - name: Run Git diff whitespace check
+        run: |
+          git diff --check
+          ! git grep -n -E '^(<{7}|>{7}) ' -- ':!.github/workflows/ci.yml'
