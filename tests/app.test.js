@@ -2071,4 +2071,36 @@ describe('PhishGuardApp (Application Layer)', () => {
       assert.equal(app.getState().lastError, null);
     });
   });
+
+  describe('Integrasi CSS Bersama (Phase 2)', () => {
+    it('memastikan program/css/style.css valid, bersih dari skrip PowerShell, dan terhubung dari ketiga halaman HTML', () => {
+      const styleCss = fs.readFileSync(
+        path.join(__dirname, '..', 'program', 'css', 'style.css'),
+        'utf8'
+      );
+
+      assert.equal(/\b(Set-Content|Add-Content)\b/i.test(styleCss), false);
+      assert.equal(/^'@/m.test(styleCss), false);
+      assert.match(styleCss, /--color-bg:\s*#070D1A/i);
+      assert.match(styleCss, /\.site-header\b/);
+      assert.match(styleCss, /\.nav-badge\[data-count="0"\]/);
+      assert.match(styleCss, /\.demo-tab\.active\b/);
+      assert.match(styleCss, /\.demo-tab\.is-active\b/);
+
+      // Keseimbangan kurung kurawal CSS
+      const opens = (styleCss.match(/\{/g) || []).length;
+      const closes = (styleCss.match(/\}/g) || []).length;
+      assert.equal(opens, closes);
+      assert.ok(opens > 20);
+
+      for (const page of ['index.html', 'scanner.html', 'history.html']) {
+        const html = fs.readFileSync(path.join(__dirname, '..', 'program', page), 'utf8');
+        assert.match(
+          html,
+          /<link\s+rel=["']stylesheet["']\s+href=["']css\/style\.css["']/i,
+          `${page} wajib memuat css/style.css`
+        );
+      }
+    });
+  });
 });
