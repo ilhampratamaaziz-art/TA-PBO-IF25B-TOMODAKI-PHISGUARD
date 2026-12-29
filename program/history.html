@@ -173,7 +173,7 @@
     </div>
   </dialog>
   <!-- Confirm Clear All Modal -->
-  <dialog class="pg-modal pg-modal--sm" id="confirm-clear-modal" aria-labelledby="confirm-clear-title">
+  <dialog class="pg-modal pg-modal--sm" id="confirm-clear-modal" aria-labelledby="confirm-clear-title" aria-describedby="confirm-clear-desc">
     <div class="modal-header">
       <h2 id="confirm-clear-title">Hapus seluruh riwayat?</h2>
       <button type="button" class="modal-close" data-close-modal="confirm-clear-modal" aria-label="Tutup modal">
@@ -184,7 +184,7 @@
       </button>
     </div>
     <div class="modal-body">
-      <p class="modal-confirm-text">
+      <p class="modal-confirm-text" id="confirm-clear-desc">
         Tindakan ini akan menghapus semua hasil pemeriksaan yang tersimpan di localStorage browser ini secara permanen dan tidak bisa dikembalikan.
       </p>
     </div>
