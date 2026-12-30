@@ -206,12 +206,12 @@
 
 .history-table th {
   font-family: var(--font-display);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   color: var(--color-text-secondary);
-  background-color: var(--color-surface-elevated);
+  background: linear-gradient(180deg, rgba(28, 45, 72, 0.72) 0%, var(--color-surface-elevated) 100%);
 }
 
 .history-table tbody tr:last-child td {
