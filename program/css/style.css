@@ -1260,9 +1260,10 @@ body {
     align-items: stretch;
     gap: 4px;
     padding: 12px 16px;
-    background-color: var(--color-surface);
+    background-color: rgba(16, 27, 46, 0.96);
+    backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--color-border-strong);
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--shadow-lg);
     z-index: 50;
   }
 
