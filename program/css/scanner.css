@@ -571,9 +571,12 @@
 }
 
 .indicator-meta {
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   color: var(--color-electric);
   font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: var(--color-electric-soft);
 }
 
 .indicator-card p {
