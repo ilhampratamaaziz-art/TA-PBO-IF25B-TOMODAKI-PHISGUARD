@@ -164,7 +164,8 @@ select {
 
 :focus-visible {
   outline: 2px solid var(--color-electric);
-  outline-offset: 2px;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px rgba(0, 184, 255, 0.16);
 }
 
 .sr-only {
