@@ -274,8 +274,9 @@
 .scan-progress-bar {
   width: 45%;
   height: 100%;
-  background: linear-gradient(90deg, var(--color-primary), var(--color-electric));
+  background: linear-gradient(90deg, var(--color-primary), var(--color-electric), #93C5FD);
   border-radius: 999px;
+  box-shadow: 0 0 14px rgba(0, 184, 255, 0.55);
   animation: scanSweep 1.6s var(--ease-in-out) infinite;
 }
 
