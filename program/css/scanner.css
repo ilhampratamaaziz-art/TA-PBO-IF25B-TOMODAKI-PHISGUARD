@@ -602,6 +602,13 @@
   font-size: 0.82rem;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .url-item:hover,
+  .breakdown-row:hover {
+    border-color: var(--color-border-accent);
+  }
+}
+
 .url-item:last-child,
 .breakdown-row:last-child {
   margin-bottom: 0;
