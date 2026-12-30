@@ -1349,3 +1349,11 @@ body {
 .risk-badge--high {
   box-shadow: 0 0 12px rgba(249, 115, 22, 0.18);
 }
+
+.feature-panel h3 {
+  letter-spacing: -0.015em;
+}
+
+.feature-panel p {
+  line-height: 1.62;
+}
