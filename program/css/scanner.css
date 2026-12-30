@@ -239,6 +239,10 @@
   }
 }
 
+.sample-chip:active {
+  transform: scale(0.985);
+}
+
 .btn.is-loading {
   opacity: 0.75;
   pointer-events: none;
