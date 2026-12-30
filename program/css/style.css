@@ -1365,3 +1365,10 @@ body {
 .step-node p {
   line-height: 1.6;
 }
+
+@media (max-width: 768px) {
+  .nav-link.active {
+    background: linear-gradient(90deg, rgba(0, 184, 255, 0.16), transparent);
+    border-left: 2px solid var(--color-electric);
+  }
+}
