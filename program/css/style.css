@@ -217,6 +217,7 @@ select {
   font-size: 1.18rem;
   letter-spacing: -0.02em;
   color: var(--color-text);
+  transition: color var(--dur-fast) ease, opacity var(--dur-fast) ease;
 }
 
 .brand-logo {
