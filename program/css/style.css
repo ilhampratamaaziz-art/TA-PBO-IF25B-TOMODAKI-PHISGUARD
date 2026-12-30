@@ -109,6 +109,11 @@
     box-sizing: border-box;
 }
 
+::selection {
+    background-color: rgba(0, 184, 255, 0.28);
+    color: var(--color-text);
+}
+
 html {
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
