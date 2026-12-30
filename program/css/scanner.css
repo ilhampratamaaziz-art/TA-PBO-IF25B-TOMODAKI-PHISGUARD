@@ -252,8 +252,9 @@
 .scan-loading {
   display: none;
   margin-top: 28px;
-  padding: 28px 24px;
+  padding: 34px 24px;
   text-align: center;
+  border-color: var(--color-border-accent);
 }
 
 .scan-loading.is-visible {
