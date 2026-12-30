@@ -417,13 +417,20 @@
 .detail-url-list,
 .detail-recommendation-list {
   margin: 0;
-  padding-left: 18px;
+  padding-left: 20px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   font-size: 0.88rem;
+  line-height: 1.55;
   color: var(--color-text-secondary);
   overflow-wrap: anywhere;
+}
+
+.detail-indicator-list li::marker,
+.detail-url-list li::marker,
+.detail-recommendation-list li::marker {
+  color: var(--color-electric);
 }
 
 @media (max-width: 900px) {
