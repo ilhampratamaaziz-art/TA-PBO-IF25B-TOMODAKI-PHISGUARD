@@ -993,11 +993,13 @@ select {
 }
 
 .how-banner {
-  padding: 32px;
-  border-radius: var(--radius-lg);
-  background-color: var(--color-surface);
+  padding: 36px;
+  border-radius: var(--radius-xl);
+  background:
+    radial-gradient(circle at 100% 0%, rgba(0, 184, 255, 0.1), transparent 45%),
+    linear-gradient(180deg, rgba(22, 36, 58, 0.72) 0%, var(--color-surface) 100%);
   border: 1px solid var(--color-border-strong);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-md), var(--shadow-inset-top);
 }
 
 .how-banner-head {
