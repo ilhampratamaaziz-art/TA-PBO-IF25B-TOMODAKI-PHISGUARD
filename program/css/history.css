@@ -230,6 +230,9 @@
 
 .col-no {
   width: 56px;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
