@@ -230,7 +230,8 @@ select {
 
 @media (hover: hover) and (pointer: fine) {
   .brand-link:hover .brand-logo {
-    transform: scale(1.06);
+    transform: scale(1.07) rotate(-2deg);
+    filter: drop-shadow(0 0 12px rgba(0, 184, 255, 0.48));
   }
 }
 
