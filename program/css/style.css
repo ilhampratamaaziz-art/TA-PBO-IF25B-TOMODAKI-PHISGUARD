@@ -1330,3 +1330,10 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background-color: rgba(0, 184, 255, 0.45);
 }
+
+@media (hover: hover) and (pointer: fine) {
+  .demo-tag:hover {
+    border-color: var(--color-border-accent);
+    transform: translateY(-1px);
+  }
+}
