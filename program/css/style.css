@@ -939,11 +939,20 @@ select {
 }
 
 .feature-panel {
-  padding: 24px;
+  padding: 26px;
   border-radius: var(--radius-lg);
-  background-color: var(--color-surface);
+  background: linear-gradient(180deg, rgba(22, 36, 58, 0.55) 0%, var(--color-surface) 100%);
   border: 1px solid var(--color-border-strong);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-sm), var(--shadow-inset-top);
+  transition: transform var(--dur-base) var(--ease-out), border-color var(--dur-base) ease, box-shadow var(--dur-base) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .feature-panel:hover {
+    transform: translateY(-4px);
+    border-color: var(--color-border-accent);
+    box-shadow: var(--shadow-md), 0 0 28px rgba(0, 184, 255, 0.12);
+  }
 }
 
 .feature-icon {
