@@ -297,11 +297,12 @@ select {
   height: 20px;
   padding: 0 6px;
   border-radius: 999px;
-  background-color: var(--color-primary);
+  background: linear-gradient(135deg, var(--color-primary), var(--color-electric));
   color: var(--color-text);
   font-size: 0.72rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 8px rgba(0, 184, 255, 0.35);
 }
 
 .nav-badge:empty,
