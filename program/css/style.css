@@ -84,6 +84,7 @@
     --radius-sm: 8px;
     --radius-md: 12px;
     --radius-lg: 16px;
+    --radius-xl: 20px;
 
     /* Subtle Dark Shadows & Restrained Glows */
     --shadow-sm: 0 4px 16px rgba(2, 6, 18, 0.4);
