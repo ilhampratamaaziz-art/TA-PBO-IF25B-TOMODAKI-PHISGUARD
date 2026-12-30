@@ -1145,13 +1145,16 @@ select {
 
 .toast {
   pointer-events: auto;
-  padding: 12px 16px;
+  padding: 13px 18px;
   border-radius: var(--radius-md);
-  background-color: var(--color-surface-elevated);
+  background-color: rgba(22, 36, 58, 0.94);
+  backdrop-filter: blur(10px);
   border: 1px solid var(--color-border-strong);
   color: var(--color-text);
   font-size: 0.88rem;
-  box-shadow: var(--shadow-md);
+  font-weight: 500;
+  box-shadow: var(--shadow-md), var(--shadow-inset-top);
+  animation: fadeUp var(--dur-base) var(--ease-out) both;
 }
 
 .toast--success {
