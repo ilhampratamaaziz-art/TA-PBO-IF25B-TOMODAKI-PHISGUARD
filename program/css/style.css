@@ -261,12 +261,13 @@ select {
   font-size: 0.9375rem;
   font-weight: 500;
   color: var(--color-text-secondary);
-  transition: color var(--dur-fast) ease;
+  transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .nav-link:hover {
     color: var(--color-text);
+    background-color: rgba(148, 163, 184, 0.06);
   }
 }
 
