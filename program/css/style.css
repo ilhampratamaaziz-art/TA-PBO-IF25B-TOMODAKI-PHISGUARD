@@ -541,10 +541,11 @@ select {
 }
 
 .hero-description {
-  font-size: 1.05rem;
+  font-size: 1.06rem;
+  line-height: 1.7;
   color: var(--color-text-secondary);
   max-width: 52ch;
-  margin: 0 0 28px;
+  margin: 0 0 30px;
 }
 .hero-cta-group {
   display: flex;
