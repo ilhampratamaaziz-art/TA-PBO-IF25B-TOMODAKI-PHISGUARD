@@ -311,6 +311,11 @@
   display: none;
 }
 
+.pg-modal[open],
+.pg-modal.is-open {
+  animation: fadeUp var(--dur-base) var(--ease-out) both;
+}
+
 .pg-modal.is-open {
   display: block;
 }
