@@ -1337,3 +1337,7 @@ body {
     transform: translateY(-1px);
   }
 }
+
+.risk-badge {
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) ease;
+}
