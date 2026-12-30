@@ -159,13 +159,14 @@
 
 .search-input {
   width: 100%;
-  min-height: 40px;
-  padding: 8px 14px 8px 36px;
+  min-height: 42px;
+  padding: 8px 14px 8px 38px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border-strong);
-  background-color: var(--color-surface);
+  background-color: rgba(16, 27, 46, 0.9);
   color: var(--color-text);
   font-size: 0.9rem;
+  transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, background-color var(--dur-fast) ease;
 }
 
 .search-input:focus {
