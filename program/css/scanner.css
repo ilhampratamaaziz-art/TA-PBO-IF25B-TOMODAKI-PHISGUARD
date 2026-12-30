@@ -161,6 +161,8 @@
 
 .validation-alert.is-visible {
   display: flex;
+  border-left: 3px solid var(--color-danger);
+  animation: fadeUp var(--dur-fast) var(--ease-out) both;
 }
 
 .validation-alert svg {
