@@ -49,6 +49,7 @@
 .privacy-pill svg {
   width: 16px;
   height: 16px;
+  filter: drop-shadow(0 0 6px rgba(0, 184, 255, 0.4));
 }
 
 /* 2-Column Workspace */
