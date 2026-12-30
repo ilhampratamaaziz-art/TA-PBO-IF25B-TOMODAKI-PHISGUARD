@@ -694,8 +694,9 @@ select {
   flex-wrap: wrap;
   padding: 14px 16px;
   border-radius: var(--radius-md);
-  background-color: var(--color-surface-elevated);
-  border: 1px solid var(--color-border);
+  background-color: rgba(22, 36, 58, 0.82);
+  border: 1px solid var(--color-border-strong);
+  box-shadow: var(--shadow-inset-top);
   margin-bottom: 14px;
 }
 
