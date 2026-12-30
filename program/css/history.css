@@ -113,7 +113,19 @@
   font-weight: 600;
   cursor: pointer;
   min-height: 36px;
-  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .filter-btn:hover:not(.active) {
+    background-color: var(--color-surface-elevated);
+    border-color: var(--color-border-accent);
+    color: var(--color-text);
+  }
+}
+
+.filter-btn:active {
+  transform: scale(0.96);
 }
 
 .filter-btn.active {
