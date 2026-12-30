@@ -433,8 +433,9 @@ select {
 
 @media (hover: hover) and (pointer: fine) {
   .btn-danger:hover:not(:disabled) {
-    background-color: rgba(239, 68, 68, 0.24);
+    background-color: rgba(239, 68, 68, 0.26);
     border-color: var(--color-danger);
+    box-shadow: 0 4px 16px rgba(239, 68, 68, 0.25);
   }
 }
 
