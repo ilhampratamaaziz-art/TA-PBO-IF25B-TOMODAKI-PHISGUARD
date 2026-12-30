@@ -921,6 +921,10 @@ select {
 
 .section-title span {
   color: var(--color-electric);
+  background: linear-gradient(120deg, #38BDF8, var(--color-electric));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 .section-subtitle {
