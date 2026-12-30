@@ -214,6 +214,16 @@
   background: linear-gradient(180deg, rgba(28, 45, 72, 0.72) 0%, var(--color-surface-elevated) 100%);
 }
 
+.history-table tbody tr {
+  transition: background-color var(--dur-fast) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .history-table tbody tr:hover {
+    background-color: rgba(0, 184, 255, 0.05);
+  }
+}
+
 .history-table tbody tr:last-child td {
   border-bottom: 0;
 }
