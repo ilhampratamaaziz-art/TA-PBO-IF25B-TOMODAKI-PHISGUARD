@@ -501,6 +501,7 @@ select {
   font-size: 0.84rem;
   font-weight: 600;
   margin-bottom: 20px;
+  box-shadow: 0 0 20px rgba(0, 184, 255, 0.14), var(--shadow-inset-top);
 }
 
 .pulse-dot {
