@@ -104,7 +104,8 @@
 .scanner-textarea:focus {
   outline: none;
   border-color: var(--color-electric);
-  box-shadow: 0 0 0 3px var(--color-electric-soft);
+  background-color: var(--color-bg);
+  box-shadow: 0 0 0 3px var(--color-electric-soft), 0 0 22px rgba(0, 184, 255, 0.14);
 }
 
 .scanner-counter-row {
