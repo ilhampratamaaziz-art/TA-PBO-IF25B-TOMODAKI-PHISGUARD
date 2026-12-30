@@ -35,14 +35,15 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 14px;
+  padding: 8px 15px;
   border-radius: 999px;
-  background-color: var(--color-surface);
+  background: linear-gradient(135deg, rgba(16, 27, 46, 0.92), rgba(22, 36, 58, 0.92));
   border: 1px solid var(--color-border-accent);
   color: var(--color-electric);
   font-size: 0.84rem;
   font-weight: 600;
   flex-shrink: 0;
+  box-shadow: 0 0 18px rgba(0, 184, 255, 0.14), var(--shadow-inset-top);
 }
 
 .privacy-pill svg {
