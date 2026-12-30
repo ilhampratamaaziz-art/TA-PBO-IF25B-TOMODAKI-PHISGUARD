@@ -627,6 +627,14 @@ select {
   transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, border-color var(--dur-fast) ease, transform var(--dur-fast) var(--ease-out);
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .demo-tab:hover:not(.active):not(.is-active) {
+    background-color: var(--color-surface-hover);
+    border-color: var(--color-border-accent);
+    color: var(--color-text);
+  }
+}
+
 .demo-tab:active {
   transform: scale(0.96);
 }
