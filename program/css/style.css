@@ -663,8 +663,9 @@ select {
   right: 0;
   top: 0;
   height: 2px;
-  background: linear-gradient(90deg, transparent, var(--color-electric), transparent);
-  opacity: 0.8;
+  background: linear-gradient(90deg, transparent, var(--color-electric), #93C5FD, transparent);
+  opacity: 0.9;
+  box-shadow: 0 0 10px rgba(0, 184, 255, 0.65);
   animation: scanSweep 3.8s var(--ease-in-out) infinite;
   pointer-events: none;
 }
