@@ -696,3 +696,7 @@
     flex: 1 1 160px;
   }
 }
+
+.gauge-progress[data-risk="medium"] {
+  filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.35));
+}
