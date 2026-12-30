@@ -379,9 +379,10 @@
 }
 
 .modal-body {
-  padding: 20px;
+  padding: 22px 24px;
   max-height: 70vh;
   overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .modal-body h3 {
