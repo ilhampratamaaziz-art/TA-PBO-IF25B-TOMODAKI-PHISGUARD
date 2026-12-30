@@ -687,6 +687,11 @@
     width: 100%;
   }
 
+  .scanner-panel,
+  .samples-panel {
+    padding: 18px;
+  }
+
   .result-actions-bar .btn {
     flex: 1 1 160px;
   }
