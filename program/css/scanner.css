@@ -380,6 +380,7 @@
 
 .gauge-progress[data-risk="critical"] {
   stroke: var(--risk-vhigh-stroke);
+  filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.45));
 }
 
 .gauge-center {
