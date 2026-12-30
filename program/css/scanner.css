@@ -631,12 +631,17 @@
 
 .recommendation-list {
   margin: 0;
-  padding-left: 18px;
+  padding-left: 20px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   font-size: 0.9rem;
+  line-height: 1.55;
   color: var(--color-text-secondary);
+}
+
+.recommendation-list li::marker {
+  color: var(--color-electric);
 }
 
 .breakdown-list {
