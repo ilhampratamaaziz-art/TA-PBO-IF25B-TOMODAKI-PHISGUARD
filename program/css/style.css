@@ -1109,8 +1109,12 @@ select {
   color: var(--color-text-secondary);
 }
 
+.footer-links a {
+  transition: color var(--dur-fast) ease;
+}
+
 .footer-links a:hover {
-  color: var(--color-text);
+  color: var(--color-electric);
 }
 
 .footer-bottom {
