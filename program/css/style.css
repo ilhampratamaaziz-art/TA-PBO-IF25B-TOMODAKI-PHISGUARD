@@ -804,6 +804,7 @@ select {
   background-color: var(--risk-low-bg);
   color: var(--risk-low-text);
   border-color: var(--risk-low-border);
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.14);
 }
 
 .risk-badge--medium {
