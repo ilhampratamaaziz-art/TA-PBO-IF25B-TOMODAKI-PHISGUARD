@@ -169,10 +169,15 @@
   transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, background-color var(--dur-fast) ease;
 }
 
+.search-input::placeholder {
+  color: var(--color-text-dim);
+}
+
 .search-input:focus {
   outline: none;
   border-color: var(--color-electric);
-  box-shadow: 0 0 0 3px var(--color-electric-soft);
+  background-color: var(--color-bg);
+  box-shadow: 0 0 0 3px var(--color-electric-soft), 0 0 18px rgba(0, 184, 255, 0.14);
 }
 
 /* History Table */
