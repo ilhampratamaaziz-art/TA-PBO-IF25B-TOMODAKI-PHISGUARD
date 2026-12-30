@@ -433,6 +433,11 @@
   color: var(--color-electric);
 }
 
+.detail-url-list {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+}
+
 @media (max-width: 900px) {
   .history-stats {
     grid-template-columns: minmax(0, 1fr);
