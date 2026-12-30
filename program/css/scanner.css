@@ -587,13 +587,19 @@
 
 .url-item,
 .breakdown-row {
-  padding: 10px 12px;
+  padding: 11px 14px;
   border-radius: var(--radius-sm);
-  background-color: var(--color-bg);
+  background-color: rgba(7, 13, 26, 0.82);
   border: 1px solid var(--color-border);
   font-size: 0.86rem;
   overflow-wrap: anywhere;
   margin-bottom: 8px;
+  transition: border-color var(--dur-fast) ease;
+}
+
+.url-item {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
 }
 
 .url-item:last-child,
