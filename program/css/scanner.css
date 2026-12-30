@@ -332,10 +332,10 @@
 }
 
 .result-overview {
-  padding: 22px;
+  padding: 24px;
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 26px;
 }
 
 .score-gauge {
