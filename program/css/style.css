@@ -641,9 +641,10 @@ select {
 
 .demo-tab.active,
 .demo-tab.is-active {
-  background-color: var(--color-primary);
+  background: linear-gradient(135deg, var(--color-primary), #1D8CF8);
   border-color: var(--color-electric);
   color: var(--color-text);
+  box-shadow: 0 2px 12px rgba(0, 184, 255, 0.28);
 }
 .demo-message-box {
   position: relative;
