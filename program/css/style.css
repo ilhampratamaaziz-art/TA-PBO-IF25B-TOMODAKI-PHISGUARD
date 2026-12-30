@@ -22,6 +22,8 @@
     --color-surface: #101B2E;
     --color-surface-elevated: #16243A;
     --color-surface-hover: #1C2D48;
+    --color-surface-glass: rgba(16, 27, 46, 0.78);
+    --color-border-glow: rgba(0, 184, 255, 0.45);
 
     /* Brand Accent Tokens */
     --color-primary: #2563EB;
