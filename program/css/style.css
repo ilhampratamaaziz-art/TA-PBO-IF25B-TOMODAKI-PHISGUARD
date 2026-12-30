@@ -1040,10 +1040,11 @@ select {
 }
 
 .step-number {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: linear-gradient(135deg, var(--color-primary), var(--color-electric));
+  box-shadow: 0 0 16px rgba(0, 184, 255, 0.32);
   color: var(--color-text);
   font-family: var(--font-display);
   font-weight: 800;
