@@ -823,6 +823,7 @@ select {
   background-color: var(--risk-vhigh-bg);
   color: var(--risk-vhigh-text);
   border-color: var(--risk-vhigh-border);
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.2);
 }
 
 .is-hidden {
