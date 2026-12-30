@@ -467,10 +467,14 @@ select {
    Hero Section (Landing Page)
    ========================================================================== */
 .hero {
-  padding: 64px 0 56px;
+  padding: 68px 0 60px;
   border-bottom: 1px solid var(--color-border);
   position: relative;
   overflow: hidden;
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
 }
 
 .hero-grid {
