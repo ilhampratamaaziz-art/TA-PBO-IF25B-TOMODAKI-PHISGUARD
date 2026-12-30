@@ -521,7 +521,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 8px;
+  padding: 4px 0 10px;
   border-bottom: 1px solid var(--color-border);
 }
 
