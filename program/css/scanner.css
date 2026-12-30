@@ -700,3 +700,7 @@
 .gauge-progress[data-risk="medium"] {
   filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.35));
 }
+
+.gauge-progress[data-risk="high"] {
+  filter: drop-shadow(0 0 7px rgba(249, 115, 22, 0.4));
+}
