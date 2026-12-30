@@ -325,8 +325,8 @@
 }
 
 .pg-modal::backdrop {
-  background-color: rgba(5, 9, 20, 0.72);
-  backdrop-filter: blur(4px);
+  background-color: rgba(5, 9, 20, 0.78);
+  backdrop-filter: blur(6px);
 }
 
 .modal-header,
