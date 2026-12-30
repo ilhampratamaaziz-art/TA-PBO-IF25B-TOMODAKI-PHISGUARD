@@ -447,6 +447,8 @@ select {
 @media (hover: hover) and (pointer: fine) {
   .btn-danger-solid:hover:not(:disabled) {
     background-color: #DC2626;
+    box-shadow: 0 6px 18px rgba(239, 68, 68, 0.35);
+    transform: translateY(-1px);
   }
 }
 
