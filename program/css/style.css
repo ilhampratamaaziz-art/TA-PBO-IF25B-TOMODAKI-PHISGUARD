@@ -407,6 +407,8 @@ select {
   .btn-secondary:hover:not(:disabled) {
     background-color: var(--color-surface-hover);
     border-color: var(--color-border-accent);
+    box-shadow: 0 4px 14px rgba(2, 6, 18, 0.35), var(--shadow-inset-top);
+    transform: translateY(-1px);
   }
 }
 
