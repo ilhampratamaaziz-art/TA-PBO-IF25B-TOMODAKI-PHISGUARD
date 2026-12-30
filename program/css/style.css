@@ -534,6 +534,10 @@ select {
 
 .hero-highlight {
   color: var(--color-electric);
+  background: linear-gradient(120deg, #38BDF8 0%, var(--color-electric) 50%, #60A5FA 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 .hero-description {
