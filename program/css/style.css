@@ -119,6 +119,8 @@ html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     background-color: var(--color-bg);
+    scrollbar-color: rgba(148, 163, 184, 0.28) var(--color-bg-deep);
+    scrollbar-width: thin;
 }
 
 body {
