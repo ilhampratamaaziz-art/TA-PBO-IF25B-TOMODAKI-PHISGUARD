@@ -1345,3 +1345,7 @@ body {
 .risk-badge--medium {
   box-shadow: 0 0 12px rgba(245, 158, 11, 0.16);
 }
+
+.risk-badge--high {
+  box-shadow: 0 0 12px rgba(249, 115, 22, 0.18);
+}
