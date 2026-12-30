@@ -1159,14 +1159,17 @@ select {
 
 .toast--success {
   border-color: var(--risk-low-border);
+  border-left: 3px solid var(--color-success);
 }
 
 .toast--warning {
   border-color: var(--risk-medium-border);
+  border-left: 3px solid var(--color-warning);
 }
 
 .toast--error {
   border-color: var(--risk-vhigh-border);
+  border-left: 3px solid var(--color-danger);
 }
 
 /* ==========================================================================
