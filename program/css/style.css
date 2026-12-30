@@ -355,6 +355,7 @@ select {
   font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.25;
+  letter-spacing: -0.01em;
   border: 1px solid transparent;
   cursor: pointer;
   white-space: nowrap;
