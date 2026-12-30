@@ -1357,3 +1357,11 @@ body {
 .feature-panel p {
   line-height: 1.62;
 }
+
+.step-node h3 {
+  letter-spacing: -0.01em;
+}
+
+.step-node p {
+  line-height: 1.6;
+}
