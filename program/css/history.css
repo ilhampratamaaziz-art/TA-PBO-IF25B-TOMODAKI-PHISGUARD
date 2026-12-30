@@ -143,13 +143,18 @@
 
 .search-box svg {
   position: absolute;
-  left: 12px;
+  left: 13px;
   top: 50%;
   transform: translateY(-50%);
   width: 16px;
   height: 16px;
   color: var(--color-text-secondary);
   pointer-events: none;
+  transition: color var(--dur-fast) ease;
+}
+
+.search-box:focus-within svg {
+  color: var(--color-electric);
 }
 
 .search-input {
