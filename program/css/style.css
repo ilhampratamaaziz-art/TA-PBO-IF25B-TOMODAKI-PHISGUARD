@@ -756,6 +756,7 @@ select {
   color: var(--color-text-secondary);
   max-width: 100%;
   overflow-wrap: anywhere;
+  transition: border-color var(--dur-fast) ease, transform var(--dur-fast) var(--ease-out);
 }
 
 .demo-tag--safe {
