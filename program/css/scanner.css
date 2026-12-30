@@ -368,6 +368,7 @@
 
 .gauge-progress[data-risk="low"] {
   stroke: var(--risk-low-stroke);
+  filter: drop-shadow(0 0 6px rgba(34, 197, 94, 0.35));
 }
 
 .gauge-progress[data-risk="medium"] {
