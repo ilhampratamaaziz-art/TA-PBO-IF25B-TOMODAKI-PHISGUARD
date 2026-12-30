@@ -392,7 +392,8 @@ select {
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:hover:not(:disabled) {
     background: linear-gradient(135deg, #2F6DF6 0%, var(--color-electric) 100%);
-    box-shadow: 0 4px 20px rgba(0, 184, 255, 0.34);
+    box-shadow: 0 6px 24px rgba(0, 184, 255, 0.42), var(--shadow-inset-top);
+    transform: translateY(-1px);
   }
 }
 
