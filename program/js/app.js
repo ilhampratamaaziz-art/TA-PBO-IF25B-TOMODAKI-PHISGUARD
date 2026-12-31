@@ -1614,10 +1614,19 @@ class PhishGuardApp {
     // 2. Elemen halaman Scanner (hanya diikat bila elemen tersedia di DOM)
     const scannerForm = this.#getElement('scanner-form');
     const messageInput = this.#getElement('message-input');
+    const scanBtn = this.#getElement('scan-btn');
     const clearBtn = this.#getElement('clear-btn');
     const pasteBtn = this.#getElement('paste-btn');
     const rescanBtn = this.#getElement('rescan-btn');
     const saveResultBtn = this.#getElement('save-result-btn');
+
+    if (scanBtn) {
+      const shortcutTitle = 'Mulai analisis pesan (Ctrl+Enter / Cmd+Enter)';
+      scanBtn.title = shortcutTitle;
+      if (typeof scanBtn.setAttribute === 'function') {
+        scanBtn.setAttribute('title', shortcutTitle);
+      }
+    }
 
     if (messageInput && typeof messageInput.addEventListener === 'function') {
       messageInput.addEventListener('input', () => {

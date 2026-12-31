@@ -1587,6 +1587,22 @@ describe('PhishGuardApp (Application Layer)', () => {
       assert.equal(prevented, false);
       assert.equal(app.getLastResult(), null);
     });
+
+    it('29. memperbarui title tombol #scan-btn agar memuat Ctrl+Enter dan Cmd+Enter setelah inisialisasi', () => {
+      const fakeDoc = createFakeScannerDocument();
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+
+      app.initialize();
+
+      const scanBtn = fakeDoc._elements.get('scan-btn');
+      assert.equal(scanBtn.title, 'Mulai analisis pesan (Ctrl+Enter / Cmd+Enter)');
+      assert.equal(scanBtn.getAttribute('title'), 'Mulai analisis pesan (Ctrl+Enter / Cmd+Enter)');
+    });
   });
 
   describe('Integrasi Halaman History UI (TASK #9D)', () => {
