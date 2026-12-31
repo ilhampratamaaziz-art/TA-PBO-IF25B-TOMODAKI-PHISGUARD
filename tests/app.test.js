@@ -1250,6 +1250,62 @@ describe('PhishGuardApp (Application Layer)', () => {
       assert.equal(loadingEl.getAttribute('aria-hidden'), 'true');
       assert.equal(loadingEl.classList.contains('is-visible'), false);
     });
+
+    it('21. mengatur aria-busy="true" pada #paste-btn selama pembacaan clipboard dan "false" setelah selesai', async () => {
+      const fakeDoc = createFakeScannerDocument();
+      let resolveRead;
+      let rejectRead;
+
+      const appOk = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDoc,
+        navigator: {
+          clipboard: {
+            readText() {
+              return new Promise((resolve) => {
+                resolveRead = resolve;
+              });
+            }
+          }
+        },
+        toastDurationMs: 0
+      });
+      appOk.initialize();
+
+      const pasteBtn = fakeDoc._elements.get('paste-btn');
+      const pendingPaste = appOk.pasteFromClipboard();
+      assert.equal(pasteBtn.getAttribute('aria-busy'), 'true');
+
+      resolveRead('Teks dari clipboard');
+      const okRes = await pendingPaste;
+      assert.equal(okRes.ok, true);
+      assert.equal(pasteBtn.getAttribute('aria-busy'), 'false');
+
+      const appFail = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDoc,
+        navigator: {
+          clipboard: {
+            readText() {
+              return new Promise((_, reject) => {
+                rejectRead = reject;
+              });
+            }
+          }
+        },
+        toastDurationMs: 0
+      });
+
+      const pendingFail = appFail.pasteFromClipboard();
+      assert.equal(pasteBtn.getAttribute('aria-busy'), 'true');
+
+      rejectRead(new Error('Permission denied'));
+      const failRes = await pendingFail;
+      assert.equal(failRes.ok, false);
+      assert.equal(pasteBtn.getAttribute('aria-busy'), 'false');
+    });
   });
 
   describe('Integrasi Halaman History UI (TASK #9D)', () => {
