@@ -2515,8 +2515,13 @@ class PhishGuardApp {
     const loadingEl = this.#getElement('scan-loading');
     const stepEl = this.#getElement('scan-loading-step');
     const scanBtn = this.#getElement('scan-btn');
-    if (loadingEl && loadingEl.classList) {
-      loadingEl.classList.toggle('is-visible', Boolean(isLoading));
+    if (loadingEl) {
+      if (loadingEl.classList) {
+        loadingEl.classList.toggle('is-visible', Boolean(isLoading));
+      }
+      if (typeof loadingEl.setAttribute === 'function') {
+        loadingEl.setAttribute('aria-hidden', isLoading ? 'false' : 'true');
+      }
     }
     if (stepEl) {
       stepEl.textContent = isLoading
