@@ -1066,6 +1066,147 @@ describe('PhishGuardApp (Application Layer)', () => {
       assert.equal(app.saveLastResult().ok, false);
       assert.equal(history.getAll().length, 0);
     });
+
+    it('15. membatalkan hasil scan lama, menyembunyikan panel hasil, dan menonaktifkan Simpan Hasil saat isi #message-input berubah', async () => {
+      const fakeDoc = createFakeScannerDocument();
+      const history = new HistoryManager({ storage: createFakeStorage() });
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: history,
+        document: fakeDoc,
+        navigator: {
+          clipboard: {
+            async readText() {
+              return 'Pesan baru dari clipboard: rapat jam 14.00.';
+            }
+          }
+        },
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const msgInput = fakeDoc._elements.get('message-input');
+      const resultSection = fakeDoc._elements.get('result-section');
+      const saveBtn = fakeDoc._elements.get('save-result-btn');
+      const saveBtnText = fakeDoc._elements.get('save-btn-text');
+      const gauge = fakeDoc._elements.get('gauge-progress');
+      const expectedCircumference = (2 * Math.PI * 54).toFixed(2);
+
+      // 1. Scan pesan pertama berhasil -> panel tampil dan tombol Simpan Hasil aktif
+      msgInput.value = 'Akun Anda akan diblokir! Segera kirim kode OTP ke http://bca-verifikasi.xyz/login';
+      fakeDoc._elements.get('scanner-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+
+      assert.ok(app.getLastResult() !== null);
+      assert.equal(resultSection.classList.contains('is-visible'), true);
+      assert.equal(saveBtn.disabled, false);
+      assert.equal(saveBtnText.textContent, 'Simpan Hasil');
+
+      // 2. Pengguna mengubah isi textarea -> hasil lama dibatalkan, panel disembunyikan, tombol Simpan Hasil nonaktif
+      msgInput.value = 'Pesan diubah menjadi percakapan biasa.';
+      msgInput.dispatchEvent({ type: 'input' });
+
+      assert.equal(app.getLastResult(), null);
+      assert.equal(resultSection.classList.contains('is-visible'), false);
+      assert.equal(saveBtn.disabled, true);
+      assert.equal(saveBtnText.textContent, 'Simpan Hasil');
+      assert.equal(gauge.style.strokeDashoffset, expectedCircumference);
+      assert.equal(app.saveLastResult().ok, false);
+      assert.equal(history.getAll().length, 0);
+
+      // 3. Scan pesan baru -> hasil baru tampil dan bisa disimpan kembali
+      fakeDoc._elements.get('scanner-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+      assert.ok(app.getLastResult() !== null);
+      assert.equal(resultSection.classList.contains('is-visible'), true);
+      assert.equal(saveBtn.disabled, false);
+
+      // 4. Mengubah isi textarea via contoh pesan (.sample-chip) juga membatalkan hasil lama
+      fakeDoc._sampleChips[4].dispatchEvent({ type: 'click' });
+      assert.equal(app.getLastResult(), null);
+      assert.equal(resultSection.classList.contains('is-visible'), false);
+      assert.equal(saveBtn.disabled, true);
+      assert.equal(app.saveLastResult().ok, false);
+
+      // 5. Scan lagi lalu ubah via Tempel clipboard -> hasil lama juga dibatalkan
+      fakeDoc._elements.get('scanner-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+      assert.ok(app.getLastResult() !== null);
+      assert.equal(resultSection.classList.contains('is-visible'), true);
+      assert.equal(saveBtn.disabled, false);
+
+      const pasteRes = await app.pasteFromClipboard();
+      assert.equal(pasteRes.ok, true);
+      assert.equal(app.getLastResult(), null);
+      assert.equal(resultSection.classList.contains('is-visible'), false);
+      assert.equal(saveBtn.disabled, true);
+      assert.equal(app.saveLastResult().ok, false);
+      assert.equal(history.getAll().length, 0);
+    });
+
+    it('16. memindahkan fokus kembali ke #message-input setelah tombol Hapus (#clear-btn) diklik', () => {
+      const fakeDoc = createFakeScannerDocument();
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const msgInput = fakeDoc._elements.get('message-input');
+      msgInput.value = 'Pesan uji yang akan dihapus';
+      msgInput.focused = false;
+
+      fakeDoc._elements.get('clear-btn').dispatchEvent({ type: 'click' });
+
+      assert.equal(msgInput.value, '');
+      assert.equal(msgInput.focused, true);
+    });
+
+    it('17. mengatur atribut aria-invalid pada #message-input menjadi true saat tidak valid dan false saat mulai mengetik', () => {
+      const fakeDoc = createFakeScannerDocument();
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const msgInput = fakeDoc._elements.get('message-input');
+      const alertEl = fakeDoc._elements.get('validation-alert');
+
+      // 1. Submit pesan kosong -> ditolak dan aria-invalid="true"
+      msgInput.value = '';
+      fakeDoc._elements.get('scanner-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+
+      assert.equal(alertEl.classList.contains('is-visible'), true);
+      assert.equal(msgInput.getAttribute('aria-invalid'), 'true');
+
+      // 2. Pengguna mulai mengetik -> peringatan dibersihkan dan aria-invalid="false"
+      msgInput.value = 'Pesan valid baru';
+      msgInput.dispatchEvent({ type: 'input' });
+
+      assert.equal(alertEl.classList.contains('is-visible'), false);
+      assert.equal(msgInput.getAttribute('aria-invalid'), 'false');
+    });
+
+    it('18. mengarahkan fokus kembali ke #message-input setelah pengguna mengirim pesan kosong', () => {
+      const fakeDoc = createFakeScannerDocument();
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const msgInput = fakeDoc._elements.get('message-input');
+      msgInput.value = '';
+      msgInput.focused = false;
+
+      fakeDoc._elements.get('scanner-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+
+      assert.equal(msgInput.focused, true);
+    });
   });
 
   describe('Integrasi Halaman History UI (TASK #9D)', () => {

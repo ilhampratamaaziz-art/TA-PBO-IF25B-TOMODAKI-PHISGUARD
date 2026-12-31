@@ -475,7 +475,7 @@ class PhishGuardApp {
         };
         this.#clearActiveResultForFailure();
         this.#lastError = { code: valErr.code, message: valErr.message };
-        this.#renderValidationOrError(valErr.message);
+        this.#renderValidationOrError(valErr.message, { invalidInput: true });
         this.#showToast(valErr.message, 'warning');
         return {
           ok: false,
@@ -557,7 +557,7 @@ class PhishGuardApp {
         };
         this.#clearActiveResultForFailure();
         this.#lastError = { code: engineValErr.code, message: engineValErr.message };
-        this.#renderValidationOrError(engineValErr.message);
+        this.#renderValidationOrError(engineValErr.message, { invalidInput: true });
         this.#showToast(engineValErr.message, 'warning');
         return {
           ok: false,
@@ -807,6 +807,7 @@ class PhishGuardApp {
       }
       this.#updateCharacterCounter(clipText.length);
       this.#clearValidationAlert();
+      this.#clearActiveResultForFailure();
       this.#showToast('Teks dari clipboard berhasil ditempel.', 'success');
 
       return { ok: true, text: clipText, error: null };
@@ -845,6 +846,7 @@ class PhishGuardApp {
     }
     this.#updateCharacterCounter(sampleText.length);
     this.#clearValidationAlert();
+    this.#clearActiveResultForFailure();
     this.#showToast('Contoh pesan dimuat. Klik "Analisis Pesan" untuk memindai.', 'info');
     return true;
   }
@@ -1603,6 +1605,7 @@ class PhishGuardApp {
         const len = typeof messageInput.value === 'string' ? messageInput.value.length : 0;
         this.#updateCharacterCounter(len);
         this.#clearValidationAlert();
+        this.#clearActiveResultForFailure();
       });
       const initialLen = typeof messageInput.value === 'string' ? messageInput.value.length : 0;
       this.#updateCharacterCounter(initialLen);
@@ -1615,7 +1618,15 @@ class PhishGuardApp {
         }
         const rawText = messageInput && typeof messageInput.value === 'string' ? messageInput.value : '';
         // Pemindaian dari UI tidak menyimpan otomatis; user wajib menekan "Simpan Hasil"
-        this.scan(rawText, { autoSave: false });
+        const outcome = this.scan(rawText, { autoSave: false });
+        if (
+          outcome &&
+          outcome.status === 'validation_error' &&
+          messageInput &&
+          typeof messageInput.focus === 'function'
+        ) {
+          messageInput.focus();
+        }
       });
     }
 
@@ -1626,6 +1637,9 @@ class PhishGuardApp {
         this.#updateCharacterCounter(0);
         this.#clearValidationAlert();
         this.#clearActiveResultForFailure();
+        if (messageInput && typeof messageInput.focus === 'function') {
+          messageInput.focus();
+        }
       });
     }
 
@@ -2517,7 +2531,14 @@ class PhishGuardApp {
     }
   }
 
-  #renderValidationOrError(message) {
+  #setMessageInputInvalid(isInvalid) {
+    const messageInput = this.#getElement('message-input');
+    if (messageInput && typeof messageInput.setAttribute === 'function') {
+      messageInput.setAttribute('aria-invalid', isInvalid ? 'true' : 'false');
+    }
+  }
+
+  #renderValidationOrError(message, { invalidInput = false } = {}) {
     const alertEl = this.#getElement('validation-alert');
     const msgEl = this.#getElement('validation-message');
     if (msgEl) {
@@ -2525,6 +2546,9 @@ class PhishGuardApp {
     }
     if (alertEl && alertEl.classList) {
       alertEl.classList.add('is-visible');
+    }
+    if (invalidInput) {
+      this.#setMessageInputInvalid(true);
     }
   }
 
@@ -2537,6 +2561,7 @@ class PhishGuardApp {
     if (alertEl && alertEl.classList) {
       alertEl.classList.remove('is-visible');
     }
+    this.#setMessageInputInvalid(false);
   }
 
   #updateGaugeSvg(score, categoryKey) {
