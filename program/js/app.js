@@ -796,6 +796,13 @@ class PhishGuardApp {
       pasteBtn.setAttribute('aria-busy', 'true');
     }
 
+    const focusMessageInput = () => {
+      const messageInput = this.#getElement('message-input');
+      if (messageInput && typeof messageInput.focus === 'function') {
+        messageInput.focus();
+      }
+    };
+
     try {
       const clipText = await clipboard.readText();
       if (typeof clipText !== 'string' || !clipText.replace(PhishGuardApp.#INVISIBLE_CHARS_REGEX, '').trim()) {
@@ -804,6 +811,7 @@ class PhishGuardApp {
           message: 'Clipboard kosong atau tidak berisi teks yang dapat ditempel.'
         };
         this.#showToast(emptyErr.message, 'warning');
+        focusMessageInput();
         return { ok: false, text: '', error: emptyErr };
       }
 
@@ -823,6 +831,7 @@ class PhishGuardApp {
         message: 'Gagal membaca clipboard. Izinkan akses clipboard atau tempel pesan secara manual.'
       };
       this.#showToast(err.message, 'error');
+      focusMessageInput();
       return { ok: false, text: '', error: err };
     } finally {
       if (pasteBtn && typeof pasteBtn.setAttribute === 'function') {

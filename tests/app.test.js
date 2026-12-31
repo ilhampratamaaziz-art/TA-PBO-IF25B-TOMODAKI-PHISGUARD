@@ -1372,6 +1372,64 @@ describe('PhishGuardApp (Application Layer)', () => {
       const msgInput = fakeDoc._elements.get('message-input');
       assert.equal(msgInput.getAttribute('aria-keyshortcuts'), 'Control+Enter Meta+Enter');
     });
+
+    it('24. mengarahkan fokus kembali ke #message-input dan menjaga tombol Tempel aktif saat clipboard kosong atau izin ditolak', async () => {
+      // 1. Clipboard kosong
+      const fakeDocEmpty = createFakeScannerDocument();
+      const appEmpty = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDocEmpty,
+        navigator: {
+          clipboard: {
+            async readText() {
+              return '   ';
+            }
+          }
+        },
+        toastDurationMs: 0
+      });
+      appEmpty.initialize();
+
+      const msgInputEmpty = fakeDocEmpty._elements.get('message-input');
+      const pasteBtnEmpty = fakeDocEmpty._elements.get('paste-btn');
+      msgInputEmpty.focused = false;
+
+      const emptyRes = await appEmpty.pasteFromClipboard();
+      assert.equal(emptyRes.ok, false);
+      assert.equal(emptyRes.error.code, 'CLIPBOARD_EMPTY');
+      assert.equal(msgInputEmpty.focused, true);
+      assert.equal(pasteBtnEmpty.disabled, false);
+      assert.equal(pasteBtnEmpty.getAttribute('aria-busy'), 'false');
+
+      // 2. Izin akses clipboard ditolak
+      const fakeDocDenied = createFakeScannerDocument();
+      const appDenied = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDocDenied,
+        navigator: {
+          clipboard: {
+            async readText() {
+              throw new Error('DOMException: Permission denied');
+            }
+          }
+        },
+        toastDurationMs: 0
+      });
+      appDenied.initialize();
+
+      const msgInputDenied = fakeDocDenied._elements.get('message-input');
+      const pasteBtnDenied = fakeDocDenied._elements.get('paste-btn');
+      msgInputDenied.focused = false;
+
+      const deniedRes = await appDenied.pasteFromClipboard();
+      assert.equal(deniedRes.ok, false);
+      assert.equal(deniedRes.error.code, 'CLIPBOARD_PERMISSION_DENIED');
+      assert.equal(msgInputDenied.focused, true);
+      assert.equal(pasteBtnDenied.disabled, false);
+      assert.equal(pasteBtnDenied.getAttribute('aria-busy'), 'false');
+    });
   });
 
   describe('Integrasi Halaman History UI (TASK #9D)', () => {
