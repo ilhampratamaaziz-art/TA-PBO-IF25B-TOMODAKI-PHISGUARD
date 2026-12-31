@@ -791,6 +791,11 @@ class PhishGuardApp {
       return { ok: false, text: '', error: err };
     }
 
+    const pasteBtn = this.#getElement('paste-btn');
+    if (pasteBtn && typeof pasteBtn.setAttribute === 'function') {
+      pasteBtn.setAttribute('aria-busy', 'true');
+    }
+
     try {
       const clipText = await clipboard.readText();
       if (typeof clipText !== 'string' || !clipText.replace(PhishGuardApp.#INVISIBLE_CHARS_REGEX, '').trim()) {
@@ -819,6 +824,10 @@ class PhishGuardApp {
       };
       this.#showToast(err.message, 'error');
       return { ok: false, text: '', error: err };
+    } finally {
+      if (pasteBtn && typeof pasteBtn.setAttribute === 'function') {
+        pasteBtn.setAttribute('aria-busy', 'false');
+      }
     }
   }
 
