@@ -1140,6 +1140,26 @@ describe('PhishGuardApp (Application Layer)', () => {
       assert.equal(app.saveLastResult().ok, false);
       assert.equal(history.getAll().length, 0);
     });
+
+    it('16. memindahkan fokus kembali ke #message-input setelah tombol Hapus (#clear-btn) diklik', () => {
+      const fakeDoc = createFakeScannerDocument();
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const msgInput = fakeDoc._elements.get('message-input');
+      msgInput.value = 'Pesan uji yang akan dihapus';
+      msgInput.focused = false;
+
+      fakeDoc._elements.get('clear-btn').dispatchEvent({ type: 'click' });
+
+      assert.equal(msgInput.value, '');
+      assert.equal(msgInput.focused, true);
+    });
   });
 
   describe('Integrasi Halaman History UI (TASK #9D)', () => {

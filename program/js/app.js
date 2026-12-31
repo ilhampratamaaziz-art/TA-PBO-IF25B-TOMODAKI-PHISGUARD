@@ -1629,6 +1629,9 @@ class PhishGuardApp {
         this.#updateCharacterCounter(0);
         this.#clearValidationAlert();
         this.#clearActiveResultForFailure();
+        if (messageInput && typeof messageInput.focus === 'function') {
+          messageInput.focus();
+        }
       });
     }
 
