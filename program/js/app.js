@@ -1639,12 +1639,13 @@ class PhishGuardApp {
         ) {
           return;
         }
+        if (!scannerForm || typeof scannerForm.requestSubmit !== 'function') {
+          return;
+        }
         if (typeof event.preventDefault === 'function') {
           event.preventDefault();
         }
-        if (scannerForm && typeof scannerForm.requestSubmit === 'function') {
-          scannerForm.requestSubmit();
-        }
+        scannerForm.requestSubmit();
       });
       if (typeof messageInput.setAttribute === 'function') {
         messageInput.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter');

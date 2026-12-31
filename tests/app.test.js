@@ -1554,6 +1554,39 @@ describe('PhishGuardApp (Application Layer)', () => {
       assert.equal(requestSubmitCount, 0);
       assert.equal(app.getLastResult(), null);
     });
+
+    it('28. tidak melempar error dan tidak memanggil preventDefault saat scannerForm tanpa requestSubmit()', () => {
+      const fakeDoc = createFakeScannerDocument();
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const msgInput = fakeDoc._elements.get('message-input');
+      const scannerForm = fakeDoc._elements.get('scanner-form');
+      assert.equal(typeof scannerForm.requestSubmit, 'undefined');
+
+      msgInput.value = 'Pesan uji tanpa requestSubmit';
+      let prevented = false;
+
+      assert.doesNotThrow(() => {
+        msgInput.dispatchEvent({
+          type: 'keydown',
+          key: 'Enter',
+          ctrlKey: true,
+          metaKey: false,
+          preventDefault() {
+            prevented = true;
+          }
+        });
+      });
+
+      assert.equal(prevented, false);
+      assert.equal(app.getLastResult(), null);
+    });
   });
 
   describe('Integrasi Halaman History UI (TASK #9D)', () => {
