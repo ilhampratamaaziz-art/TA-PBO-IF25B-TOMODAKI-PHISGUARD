@@ -475,7 +475,7 @@ class PhishGuardApp {
         };
         this.#clearActiveResultForFailure();
         this.#lastError = { code: valErr.code, message: valErr.message };
-        this.#renderValidationOrError(valErr.message);
+        this.#renderValidationOrError(valErr.message, { invalidInput: true });
         this.#showToast(valErr.message, 'warning');
         return {
           ok: false,
@@ -557,7 +557,7 @@ class PhishGuardApp {
         };
         this.#clearActiveResultForFailure();
         this.#lastError = { code: engineValErr.code, message: engineValErr.message };
-        this.#renderValidationOrError(engineValErr.message);
+        this.#renderValidationOrError(engineValErr.message, { invalidInput: true });
         this.#showToast(engineValErr.message, 'warning');
         return {
           ok: false,
@@ -2523,7 +2523,14 @@ class PhishGuardApp {
     }
   }
 
-  #renderValidationOrError(message) {
+  #setMessageInputInvalid(isInvalid) {
+    const messageInput = this.#getElement('message-input');
+    if (messageInput && typeof messageInput.setAttribute === 'function') {
+      messageInput.setAttribute('aria-invalid', isInvalid ? 'true' : 'false');
+    }
+  }
+
+  #renderValidationOrError(message, { invalidInput = false } = {}) {
     const alertEl = this.#getElement('validation-alert');
     const msgEl = this.#getElement('validation-message');
     if (msgEl) {
@@ -2531,6 +2538,9 @@ class PhishGuardApp {
     }
     if (alertEl && alertEl.classList) {
       alertEl.classList.add('is-visible');
+    }
+    if (invalidInput) {
+      this.#setMessageInputInvalid(true);
     }
   }
 
@@ -2543,6 +2553,7 @@ class PhishGuardApp {
     if (alertEl && alertEl.classList) {
       alertEl.classList.remove('is-visible');
     }
+    this.#setMessageInputInvalid(false);
   }
 
   #updateGaugeSvg(score, categoryKey) {

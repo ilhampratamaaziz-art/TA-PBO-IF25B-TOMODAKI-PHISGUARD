@@ -1160,6 +1160,34 @@ describe('PhishGuardApp (Application Layer)', () => {
       assert.equal(msgInput.value, '');
       assert.equal(msgInput.focused, true);
     });
+
+    it('17. mengatur atribut aria-invalid pada #message-input menjadi true saat tidak valid dan false saat mulai mengetik', () => {
+      const fakeDoc = createFakeScannerDocument();
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const msgInput = fakeDoc._elements.get('message-input');
+      const alertEl = fakeDoc._elements.get('validation-alert');
+
+      // 1. Submit pesan kosong -> ditolak dan aria-invalid="true"
+      msgInput.value = '';
+      fakeDoc._elements.get('scanner-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+
+      assert.equal(alertEl.classList.contains('is-visible'), true);
+      assert.equal(msgInput.getAttribute('aria-invalid'), 'true');
+
+      // 2. Pengguna mulai mengetik -> peringatan dibersihkan dan aria-invalid="false"
+      msgInput.value = 'Pesan valid baru';
+      msgInput.dispatchEvent({ type: 'input' });
+
+      assert.equal(alertEl.classList.contains('is-visible'), false);
+      assert.equal(msgInput.getAttribute('aria-invalid'), 'false');
+    });
   });
 
   describe('Integrasi Halaman History UI (TASK #9D)', () => {
