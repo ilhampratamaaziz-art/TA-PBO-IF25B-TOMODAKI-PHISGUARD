@@ -1188,6 +1188,25 @@ describe('PhishGuardApp (Application Layer)', () => {
       assert.equal(alertEl.classList.contains('is-visible'), false);
       assert.equal(msgInput.getAttribute('aria-invalid'), 'false');
     });
+
+    it('18. mengarahkan fokus kembali ke #message-input setelah pengguna mengirim pesan kosong', () => {
+      const fakeDoc = createFakeScannerDocument();
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const msgInput = fakeDoc._elements.get('message-input');
+      msgInput.value = '';
+      msgInput.focused = false;
+
+      fakeDoc._elements.get('scanner-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+
+      assert.equal(msgInput.focused, true);
+    });
   });
 
   describe('Integrasi Halaman History UI (TASK #9D)', () => {

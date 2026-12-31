@@ -1618,7 +1618,15 @@ class PhishGuardApp {
         }
         const rawText = messageInput && typeof messageInput.value === 'string' ? messageInput.value : '';
         // Pemindaian dari UI tidak menyimpan otomatis; user wajib menekan "Simpan Hasil"
-        this.scan(rawText, { autoSave: false });
+        const outcome = this.scan(rawText, { autoSave: false });
+        if (
+          outcome &&
+          outcome.status === 'validation_error' &&
+          messageInput &&
+          typeof messageInput.focus === 'function'
+        ) {
+          messageInput.focus();
+        }
       });
     }
 
