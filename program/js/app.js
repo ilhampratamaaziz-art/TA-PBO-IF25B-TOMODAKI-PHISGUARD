@@ -330,6 +330,7 @@ class PhishGuardApp {
       this.#initDashboardDemo();
       this.#syncHistoryViews();
       this.#updateSaveButtonUi();
+      this.#renderLoadingState(false);
     }
 
     this.#initialized = true;
