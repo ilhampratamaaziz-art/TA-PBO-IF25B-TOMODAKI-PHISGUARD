@@ -1357,6 +1357,21 @@ describe('PhishGuardApp (Application Layer)', () => {
       assert.equal(requestSubmitCount, 1);
       assert.ok(app.getLastResult() !== null);
     });
+
+    it('23. memasang atribut aria-keyshortcuts pada #message-input saat aplikasi diinisialisasi', () => {
+      const fakeDoc = createFakeScannerDocument();
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+
+      app.initialize();
+
+      const msgInput = fakeDoc._elements.get('message-input');
+      assert.equal(msgInput.getAttribute('aria-keyshortcuts'), 'Control+Enter Meta+Enter');
+    });
   });
 
   describe('Integrasi Halaman History UI (TASK #9D)', () => {

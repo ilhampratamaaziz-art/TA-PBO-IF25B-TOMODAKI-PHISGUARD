@@ -1628,6 +1628,9 @@ class PhishGuardApp {
           scannerForm.requestSubmit();
         }
       });
+      if (typeof messageInput.setAttribute === 'function') {
+        messageInput.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter');
+      }
       const initialLen = typeof messageInput.value === 'string' ? messageInput.value.length : 0;
       this.#updateCharacterCounter(initialLen);
     }
