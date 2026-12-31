@@ -1630,7 +1630,13 @@ class PhishGuardApp {
         this.#clearActiveResultForFailure();
       });
       messageInput.addEventListener('keydown', (event) => {
-        if (!event || event.isComposing || event.key !== 'Enter' || (!event.ctrlKey && !event.metaKey)) {
+        if (
+          !event ||
+          event.isComposing ||
+          event.repeat ||
+          event.key !== 'Enter' ||
+          (!event.ctrlKey && !event.metaKey)
+        ) {
           return;
         }
         if (typeof event.preventDefault === 'function') {
