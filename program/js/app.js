@@ -807,6 +807,7 @@ class PhishGuardApp {
       }
       this.#updateCharacterCounter(clipText.length);
       this.#clearValidationAlert();
+      this.#clearActiveResultForFailure();
       this.#showToast('Teks dari clipboard berhasil ditempel.', 'success');
 
       return { ok: true, text: clipText, error: null };
@@ -845,6 +846,7 @@ class PhishGuardApp {
     }
     this.#updateCharacterCounter(sampleText.length);
     this.#clearValidationAlert();
+    this.#clearActiveResultForFailure();
     this.#showToast('Contoh pesan dimuat. Klik "Analisis Pesan" untuk memindai.', 'info');
     return true;
   }
@@ -1603,6 +1605,7 @@ class PhishGuardApp {
         const len = typeof messageInput.value === 'string' ? messageInput.value.length : 0;
         this.#updateCharacterCounter(len);
         this.#clearValidationAlert();
+        this.#clearActiveResultForFailure();
       });
       const initialLen = typeof messageInput.value === 'string' ? messageInput.value.length : 0;
       this.#updateCharacterCounter(initialLen);
