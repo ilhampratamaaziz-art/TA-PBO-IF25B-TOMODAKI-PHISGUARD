@@ -1624,6 +1624,9 @@ class PhishGuardApp {
         const len = typeof messageInput.value === 'string' ? messageInput.value.length : 0;
         this.#updateCharacterCounter(len);
         this.#clearValidationAlert();
+        if (len > this.#maxLength) {
+          this.#setMessageInputInvalid(true);
+        }
         this.#clearActiveResultForFailure();
       });
       messageInput.addEventListener('keydown', (event) => {

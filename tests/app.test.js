@@ -1430,6 +1430,30 @@ describe('PhishGuardApp (Application Layer)', () => {
       assert.equal(pasteBtnDenied.disabled, false);
       assert.equal(pasteBtnDenied.getAttribute('aria-busy'), 'false');
     });
+
+    it('25. menandai aria-invalid="true" saat panjang teks melebihi maxLength dan kembali "false" saat sesuai batas', () => {
+      const fakeDoc = createFakeScannerDocument();
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine({ maxLength: 10 }),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDoc,
+        maxLength: 10,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const msgInput = fakeDoc._elements.get('message-input');
+
+      // 1. Input melebihi batas maxLength (11 > 10) -> aria-invalid="true"
+      msgInput.value = '12345678901';
+      msgInput.dispatchEvent({ type: 'input' });
+      assert.equal(msgInput.getAttribute('aria-invalid'), 'true');
+
+      // 2. Input kembali sesuai batas maxLength (10 <= 10) -> aria-invalid="false"
+      msgInput.value = '1234567890';
+      msgInput.dispatchEvent({ type: 'input' });
+      assert.equal(msgInput.getAttribute('aria-invalid'), 'false');
+    });
   });
 
   describe('Integrasi Halaman History UI (TASK #9D)', () => {
