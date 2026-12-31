@@ -1454,6 +1454,56 @@ describe('PhishGuardApp (Application Layer)', () => {
       msgInput.dispatchEvent({ type: 'input' });
       assert.equal(msgInput.getAttribute('aria-invalid'), 'false');
     });
+
+    it('26. mengabaikan pintasan Ctrl+Enter atau Cmd+Enter saat event.isComposing bernilai true', () => {
+      const fakeDoc = createFakeScannerDocument();
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const msgInput = fakeDoc._elements.get('message-input');
+      const scannerForm = fakeDoc._elements.get('scanner-form');
+      let requestSubmitCount = 0;
+      scannerForm.requestSubmit = () => {
+        requestSubmitCount += 1;
+        scannerForm.dispatchEvent({ type: 'submit', preventDefault() {} });
+      };
+
+      msgInput.value = 'Sedang menyusun IME';
+
+      let ctrlPrevented = false;
+      msgInput.dispatchEvent({
+        type: 'keydown',
+        key: 'Enter',
+        ctrlKey: true,
+        metaKey: false,
+        isComposing: true,
+        preventDefault() {
+          ctrlPrevented = true;
+        }
+      });
+
+      let metaPrevented = false;
+      msgInput.dispatchEvent({
+        type: 'keydown',
+        key: 'Enter',
+        ctrlKey: false,
+        metaKey: true,
+        isComposing: true,
+        preventDefault() {
+          metaPrevented = true;
+        }
+      });
+
+      assert.equal(ctrlPrevented, false);
+      assert.equal(metaPrevented, false);
+      assert.equal(requestSubmitCount, 0);
+      assert.equal(app.getLastResult(), null);
+    });
   });
 
   describe('Integrasi Halaman History UI (TASK #9D)', () => {
