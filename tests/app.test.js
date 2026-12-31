@@ -1234,6 +1234,22 @@ describe('PhishGuardApp (Application Layer)', () => {
       assert.equal(ariaHiddenDuringScan, 'false');
       assert.equal(loadingEl.getAttribute('aria-hidden'), 'true');
     });
+
+    it('20. mengatur aria-hidden="true" pada #scan-loading saat inisialisasi pertama sebelum pemindaian', () => {
+      const fakeDoc = createFakeScannerDocument();
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+
+      app.initialize();
+
+      const loadingEl = fakeDoc._elements.get('scan-loading');
+      assert.equal(loadingEl.getAttribute('aria-hidden'), 'true');
+      assert.equal(loadingEl.classList.contains('is-visible'), false);
+    });
   });
 
   describe('Integrasi Halaman History UI (TASK #9D)', () => {
