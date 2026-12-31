@@ -1207,6 +1207,33 @@ describe('PhishGuardApp (Application Layer)', () => {
 
       assert.equal(msgInput.focused, true);
     });
+
+    it('19. menyinkronkan atribut aria-hidden pada #scan-loading saat analisis berjalan dan selesai', () => {
+      const fakeDoc = createFakeScannerDocument();
+      const realEngine = new DetectionEngine();
+      let ariaHiddenDuringScan = null;
+      const spiedEngine = {
+        analyzeDetailed(msg) {
+          ariaHiddenDuringScan = fakeDoc._elements.get('scan-loading').getAttribute('aria-hidden');
+          return realEngine.analyzeDetailed(msg);
+        }
+      };
+
+      const app = new PhishGuardApp({
+        detectionEngine: spiedEngine,
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const loadingEl = fakeDoc._elements.get('scan-loading');
+      fakeDoc._elements.get('message-input').value = 'Segera verifikasi akun Anda sekarang!';
+      fakeDoc._elements.get('scanner-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+
+      assert.equal(ariaHiddenDuringScan, 'false');
+      assert.equal(loadingEl.getAttribute('aria-hidden'), 'true');
+    });
   });
 
   describe('Integrasi Halaman History UI (TASK #9D)', () => {
