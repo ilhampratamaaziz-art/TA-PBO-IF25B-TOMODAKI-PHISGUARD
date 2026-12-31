@@ -1617,6 +1617,17 @@ class PhishGuardApp {
         this.#clearValidationAlert();
         this.#clearActiveResultForFailure();
       });
+      messageInput.addEventListener('keydown', (event) => {
+        if (!event || event.key !== 'Enter' || (!event.ctrlKey && !event.metaKey)) {
+          return;
+        }
+        if (typeof event.preventDefault === 'function') {
+          event.preventDefault();
+        }
+        if (scannerForm && typeof scannerForm.requestSubmit === 'function') {
+          scannerForm.requestSubmit();
+        }
+      });
       const initialLen = typeof messageInput.value === 'string' ? messageInput.value.length : 0;
       this.#updateCharacterCounter(initialLen);
     }
