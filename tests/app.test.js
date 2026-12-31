@@ -1306,6 +1306,57 @@ describe('PhishGuardApp (Application Layer)', () => {
       assert.equal(failRes.ok, false);
       assert.equal(pasteBtn.getAttribute('aria-busy'), 'false');
     });
+
+    it('22. memicu pengiriman #scanner-form pada Ctrl+Enter atau Cmd+Enter dan mengabaikan Enter biasa', () => {
+      const fakeDoc = createFakeScannerDocument();
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const msgInput = fakeDoc._elements.get('message-input');
+      const scannerForm = fakeDoc._elements.get('scanner-form');
+      let requestSubmitCount = 0;
+      scannerForm.requestSubmit = () => {
+        requestSubmitCount += 1;
+        scannerForm.dispatchEvent({ type: 'submit', preventDefault() {} });
+      };
+
+      msgInput.value = 'Pesan uji pintasan keyboard.';
+
+      // 1. Enter biasa tidak mencegah default dan tidak mengirim form
+      let plainEnterPrevented = false;
+      msgInput.dispatchEvent({
+        type: 'keydown',
+        key: 'Enter',
+        ctrlKey: false,
+        metaKey: false,
+        preventDefault() {
+          plainEnterPrevented = true;
+        }
+      });
+      assert.equal(plainEnterPrevented, false);
+      assert.equal(requestSubmitCount, 0);
+      assert.equal(app.getLastResult(), null);
+
+      // 2. Ctrl+Enter mencegah default dan memicu requestSubmit()
+      let ctrlEnterPrevented = false;
+      msgInput.dispatchEvent({
+        type: 'keydown',
+        key: 'Enter',
+        ctrlKey: true,
+        metaKey: false,
+        preventDefault() {
+          ctrlEnterPrevented = true;
+        }
+      });
+      assert.equal(ctrlEnterPrevented, true);
+      assert.equal(requestSubmitCount, 1);
+      assert.ok(app.getLastResult() !== null);
+    });
   });
 
   describe('Integrasi Halaman History UI (TASK #9D)', () => {
