@@ -1728,6 +1728,9 @@ class PhishGuardApp {
 
     // 3. Elemen halaman History (hanya terikat bila elemen benar-benar ada)
     const searchInput = this.#getElement('history-search');
+    if (searchInput && typeof searchInput.setAttribute === 'function') {
+      searchInput.setAttribute('aria-controls', 'history-tbody');
+    }
     if (searchInput && typeof searchInput.addEventListener === 'function') {
       searchInput.addEventListener('input', () => {
         const nextQuery = typeof searchInput.value === 'string' ? searchInput.value : '';
