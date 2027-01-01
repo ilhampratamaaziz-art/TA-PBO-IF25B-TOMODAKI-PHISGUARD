@@ -1838,8 +1838,11 @@ class PhishGuardApp {
     const confirmClearBtn = this.#getElement('confirm-clear-btn');
     if (confirmClearBtn && typeof confirmClearBtn.addEventListener === 'function') {
       confirmClearBtn.addEventListener('click', () => {
-        this.clearHistory();
+        const result = this.clearHistory();
         this.#closeDialog(this.#getElement('confirm-clear-modal'));
+        if (result && result.ok && searchInput && typeof searchInput.focus === 'function') {
+          searchInput.focus();
+        }
       });
     }
 

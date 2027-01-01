@@ -2166,6 +2166,43 @@ describe('PhishGuardApp (Application Layer)', () => {
       const clearAllBtn = fakeDoc._elements.get('clear-all-history-btn');
       assert.equal(clearAllBtn.getAttribute('aria-controls'), 'history-tbody');
     });
+
+    it('22. mengarahkan fokus ke #history-search setelah konfirmasi hapus semua riwayat berhasil', () => {
+      const fakeDoc = createFakeHistoryDocument();
+      const history = new HistoryManager({ storage: createFakeStorage() });
+      history.save({
+        id: 'scan_clear_focus_1',
+        score: 70,
+        riskLevel: 'High',
+        category: 'High Risk',
+        categoryKey: 'high',
+        summary: 'Pesan uji hapus semua.',
+        indicators: [],
+        urls: [],
+        recommendations: [],
+        timestamp: '2026-12-21T08:00:00.000Z'
+      });
+
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: history,
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const searchInput = fakeDoc._elements.get('history-search');
+      const confirmModal = fakeDoc._elements.get('confirm-clear-modal');
+      searchInput.focused = false;
+
+      clickElement(fakeDoc._elements.get('clear-all-history-btn'));
+      assert.equal(confirmModal.open, true);
+
+      clickElement(fakeDoc._elements.get('confirm-clear-btn'));
+      assert.equal(confirmModal.open, false);
+      assert.equal(history.getAll().length, 0);
+      assert.equal(searchInput.focused, true);
+    });
   });
 
   describe('Integrasi Halaman Dashboard UI (TASK #9E)', () => {
