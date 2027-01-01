@@ -2245,6 +2245,43 @@ describe('PhishGuardApp (Application Layer)', () => {
       assert.equal(resetBtn.classList.contains('is-hidden'), true);
       assert.equal(searchInput.focused, true);
     });
+
+    it('24. mengarahkan fokus ke #history-search setelah satu entri riwayat berhasil dihapus dari tabel', () => {
+      const fakeDoc = createFakeHistoryDocument();
+      const history = new HistoryManager({ storage: createFakeStorage() });
+      const saved = history.save({
+        id: 'scan_row_delete_focus_1',
+        score: 75,
+        riskLevel: 'High',
+        category: 'High Risk',
+        categoryKey: 'high',
+        summary: 'Pesan uji hapus satu baris.',
+        indicators: [],
+        urls: [],
+        recommendations: [],
+        timestamp: '2026-12-23T08:00:00.000Z'
+      });
+
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: history,
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const tbody = fakeDoc._elements.get('history-tbody');
+      const searchInput = fakeDoc._elements.get('history-search');
+      const deleteRowBtn = tbody.children[0].children[5].children[1];
+      assert.equal(deleteRowBtn.getAttribute('data-action'), 'delete');
+      assert.equal(deleteRowBtn.getAttribute('data-history-id'), saved.id);
+
+      searchInput.focused = false;
+      tbody.dispatchEvent({ type: 'click', target: deleteRowBtn });
+
+      assert.equal(history.getAll().length, 0);
+      assert.equal(searchInput.focused, true);
+    });
   });
 
   describe('Integrasi Halaman Dashboard UI (TASK #9E)', () => {

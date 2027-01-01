@@ -1808,7 +1808,10 @@ class PhishGuardApp {
         if (action === 'detail') {
           this.openHistoryDetail(historyId);
         } else if (action === 'delete') {
-          this.deleteHistoryItem(historyId);
+          const result = this.deleteHistoryItem(historyId);
+          if (result && result.ok && searchInput && typeof searchInput.focus === 'function') {
+            searchInput.focus();
+          }
         }
       });
     }
