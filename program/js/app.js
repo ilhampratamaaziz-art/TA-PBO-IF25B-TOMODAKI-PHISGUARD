@@ -2861,6 +2861,9 @@ class PhishGuardApp {
           badge.textContent = stats.totalScans > 0 ? String(stats.totalScans) : '';
           if (typeof badge.setAttribute === 'function') {
             badge.setAttribute('data-count', String(stats.totalScans));
+            badge.setAttribute('role', 'status');
+            badge.setAttribute('aria-live', 'polite');
+            badge.setAttribute('aria-label', `Jumlah riwayat pemindaian: ${stats.totalScans}`);
           }
         }
       }

@@ -2041,6 +2041,35 @@ describe('PhishGuardApp (Application Layer)', () => {
       );
       assert.equal(/\.innerHTML\s*=/.test(appSource), false);
     });
+
+    it('16. mengumumkan jumlah riwayat terbaru pada badge [data-history-count] saat bertambah dan saat nol', () => {
+      const fakeDoc = createFakeScannerDocument();
+      const history = new HistoryManager({ storage: createFakeStorage() });
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: history,
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const badge = fakeDoc._badge;
+      assert.equal(badge.getAttribute('role'), 'status');
+      assert.equal(badge.getAttribute('aria-live'), 'polite');
+      assert.equal(badge.getAttribute('aria-label'), 'Jumlah riwayat pemindaian: 0');
+
+      fakeDoc._elements.get('message-input').value =
+        'Akun Anda diblokir, segera kirim OTP ke http://verifikasi-akun.xyz';
+      fakeDoc._elements.get('scanner-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+      fakeDoc._elements.get('save-result-btn').dispatchEvent({ type: 'click' });
+
+      assert.equal(badge.getAttribute('role'), 'status');
+      assert.equal(badge.getAttribute('aria-live'), 'polite');
+      assert.equal(badge.getAttribute('aria-label'), 'Jumlah riwayat pemindaian: 1');
+
+      app.clearHistory();
+      assert.equal(badge.getAttribute('aria-label'), 'Jumlah riwayat pemindaian: 0');
+    });
   });
 
   describe('Integrasi Halaman Dashboard UI (TASK #9E)', () => {
