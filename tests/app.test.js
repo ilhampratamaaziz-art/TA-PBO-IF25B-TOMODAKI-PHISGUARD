@@ -2203,6 +2203,48 @@ describe('PhishGuardApp (Application Layer)', () => {
       assert.equal(history.getAll().length, 0);
       assert.equal(searchInput.focused, true);
     });
+
+    it('23. mereset filter, menyembunyikan tombol reset, dan memindahkan fokus ke #history-search saat #reset-history-filters-btn diklik', () => {
+      const fakeDoc = createFakeHistoryDocument();
+      const history = new HistoryManager({ storage: createFakeStorage() });
+      history.save({
+        id: 'scan_reset_focus_1',
+        score: 80,
+        riskLevel: 'Critical',
+        category: 'Critical Risk',
+        categoryKey: 'critical',
+        summary: 'Pesan uji reset filter.',
+        indicators: [],
+        urls: [],
+        recommendations: [],
+        timestamp: '2026-12-22T08:00:00.000Z'
+      });
+
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: history,
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const searchInput = fakeDoc._elements.get('history-search');
+      const resetBtn = fakeDoc._elements.get('reset-history-filters-btn');
+
+      // Aktifkan pencarian dan filter risiko sehingga tombol reset tampil
+      searchInput.value = 'tidak-cocok';
+      searchInput.dispatchEvent({ type: 'input' });
+      clickElement(fakeDoc._filterButtons[2]);
+      assert.equal(resetBtn.classList.contains('is-hidden'), false);
+
+      searchInput.focused = false;
+      clickElement(resetBtn);
+
+      assert.equal(searchInput.value, '');
+      assert.equal(fakeDoc._filterButtons[0].classList.contains('active'), true);
+      assert.equal(resetBtn.classList.contains('is-hidden'), true);
+      assert.equal(searchInput.focused, true);
+    });
   });
 
   describe('Integrasi Halaman Dashboard UI (TASK #9E)', () => {

@@ -1789,6 +1789,9 @@ class PhishGuardApp {
     if (resetFiltersBtn && typeof resetFiltersBtn.addEventListener === 'function') {
       resetFiltersBtn.addEventListener('click', () => {
         this.resetHistoryFilters();
+        if (searchInput && typeof searchInput.focus === 'function') {
+          searchInput.focus();
+        }
       });
     }
 
