@@ -1783,6 +1783,9 @@ class PhishGuardApp {
     }
 
     const resetFiltersBtn = this.#getElement('reset-history-filters-btn');
+    if (resetFiltersBtn && typeof resetFiltersBtn.setAttribute === 'function') {
+      resetFiltersBtn.setAttribute('aria-controls', 'history-tbody');
+    }
     if (resetFiltersBtn && typeof resetFiltersBtn.addEventListener === 'function') {
       resetFiltersBtn.addEventListener('click', () => {
         this.resetHistoryFilters();
