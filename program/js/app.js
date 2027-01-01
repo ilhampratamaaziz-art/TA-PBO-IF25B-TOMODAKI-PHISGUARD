@@ -2890,6 +2890,10 @@ class PhishGuardApp {
     const emptyState = this.#getElement('history-empty');
     const emptyTitle = this.#getElement('history-empty-title');
     const emptyDesc = this.#getElement('history-empty-desc');
+    if (emptyDesc && typeof emptyDesc.setAttribute === 'function') {
+      emptyDesc.setAttribute('role', 'status');
+      emptyDesc.setAttribute('aria-live', 'polite');
+    }
     const clearAllBtn = this.#getElement('clear-all-history-btn');
     const resetFiltersBtn = this.#getElement('reset-history-filters-btn');
 

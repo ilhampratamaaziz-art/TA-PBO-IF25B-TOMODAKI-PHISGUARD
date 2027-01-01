@@ -2070,6 +2070,44 @@ describe('PhishGuardApp (Application Layer)', () => {
       app.clearHistory();
       assert.equal(badge.getAttribute('aria-label'), 'Jumlah riwayat pemindaian: 0');
     });
+
+    it('17. memasang role="status" dan aria-live="polite" pada #history-empty-desc serta memperbarui pesan saat filter/pencarian kosong', () => {
+      const fakeDoc = createFakeHistoryDocument();
+      const history = new HistoryManager({ storage: createFakeStorage() });
+      history.save({
+        id: 'scan_hist_1',
+        score: 75,
+        riskLevel: 'High',
+        category: 'High Risk',
+        categoryKey: 'high',
+        summary: 'Terdeteksi tautan mencurigakan.',
+        indicators: [],
+        urls: [],
+        recommendations: [],
+        timestamp: '2026-12-20T08:00:00.000Z'
+      });
+
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: history,
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const emptyDesc = fakeDoc._elements.get('history-empty-desc');
+      const searchInput = fakeDoc._elements.get('history-search');
+      assert.equal(emptyDesc.getAttribute('role'), 'status');
+      assert.equal(emptyDesc.getAttribute('aria-live'), 'polite');
+
+      // Pencarian tidak menemukan hasil -> kondisi kosong tampil dan pesan diperbarui
+      searchInput.value = 'kata-kunci-tidak-ada';
+      searchInput.dispatchEvent({ type: 'input' });
+
+      assert.equal(fakeDoc._elements.get('history-empty').classList.contains('is-hidden'), false);
+      assert.equal(fakeDoc._elements.get('history-empty-title').textContent, 'Tidak ada riwayat yang cocok');
+      assert.match(emptyDesc.textContent, /Coba ubah kata kunci pencarian/);
+    });
   });
 
   describe('Integrasi Halaman Dashboard UI (TASK #9E)', () => {
