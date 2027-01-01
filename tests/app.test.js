@@ -2152,6 +2152,20 @@ describe('PhishGuardApp (Application Layer)', () => {
       const resetFiltersBtn = fakeDoc._elements.get('reset-history-filters-btn');
       assert.equal(resetFiltersBtn.getAttribute('aria-controls'), 'history-tbody');
     });
+
+    it('21. memasang aria-controls="history-tbody" pada #clear-all-history-btn setelah inisialisasi', () => {
+      const fakeDoc = createFakeHistoryDocument();
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      const clearAllBtn = fakeDoc._elements.get('clear-all-history-btn');
+      assert.equal(clearAllBtn.getAttribute('aria-controls'), 'history-tbody');
+    });
   });
 
   describe('Integrasi Halaman Dashboard UI (TASK #9E)', () => {

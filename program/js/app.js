@@ -1823,6 +1823,9 @@ class PhishGuardApp {
     }
 
     const clearAllBtn = this.#getElement('clear-all-history-btn');
+    if (clearAllBtn && typeof clearAllBtn.setAttribute === 'function') {
+      clearAllBtn.setAttribute('aria-controls', 'history-tbody');
+    }
     if (clearAllBtn && typeof clearAllBtn.addEventListener === 'function') {
       clearAllBtn.addEventListener('click', () => {
         const confirmModal = this.#getElement('confirm-clear-modal');
