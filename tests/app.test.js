@@ -2108,6 +2108,22 @@ describe('PhishGuardApp (Application Layer)', () => {
       assert.equal(fakeDoc._elements.get('history-empty-title').textContent, 'Tidak ada riwayat yang cocok');
       assert.match(emptyDesc.textContent, /Coba ubah kata kunci pencarian/);
     });
+
+    it('18. memasang aria-controls="history-tbody" pada setiap tombol filter .filter-btn[data-filter] setelah inisialisasi', () => {
+      const fakeDoc = createFakeHistoryDocument();
+      const app = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager: new HistoryManager({ storage: createFakeStorage() }),
+        document: fakeDoc,
+        toastDurationMs: 0
+      });
+      app.initialize();
+
+      assert.equal(fakeDoc._filterButtons.length > 0, true);
+      for (const btn of fakeDoc._filterButtons) {
+        assert.equal(btn.getAttribute('aria-controls'), 'history-tbody');
+      }
+    });
   });
 
   describe('Integrasi Halaman Dashboard UI (TASK #9E)', () => {

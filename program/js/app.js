@@ -1742,6 +1742,9 @@ class PhishGuardApp {
     if (typeof this.#document.querySelectorAll === 'function') {
       const filterButtons = this.#document.querySelectorAll('.filter-btn[data-filter]');
       for (const btn of filterButtons) {
+        if (btn && typeof btn.setAttribute === 'function') {
+          btn.setAttribute('aria-controls', 'history-tbody');
+        }
         if (btn && typeof btn.addEventListener === 'function') {
           btn.addEventListener('click', () => {
             const nextFilter = btn.getAttribute ? btn.getAttribute('data-filter') || 'all' : 'all';
