@@ -2389,6 +2389,7 @@ class PhishGuardApp {
 
       if (typeof tab.setAttribute === 'function') {
         tab.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+        tab.setAttribute('tabindex', isSelected ? '0' : '-1');
       }
     }
   }
