@@ -452,7 +452,7 @@ class OTPDetector extends BaseDetector {
     /\b(salah\s+kirim|nyasar|terkirim\s+ke\s+nomor|masuk\s+ke\s+(sms|hp))\b[\s\S]{0,45}\bkode\b|\bkode\b[\s\S]{0,45}\b(salah\s+kirim|nyasar|terkirim\s+ke\s+nomor|masuk\s+ke\s+(sms|hp))\b/i;
 
   static #NON_CREDENTIAL_PIN_REGEX =
-    /\bpin\s+(lokasi|map|maps|peta|alamat|baju|bros|rambut|kerudung|hijab)\b/gi;
+    /\bpin\s+(?:google\s+maps?|lokasi|posisi|titik(?:\s+(?:jemput(?:an)?|antar|pengiriman))?|jemput(?:an)?|antar|pengiriman|maps?|peta|alamat|baju|kemeja|topi|bros|rambut|kerudung|hijab)\b/gi;
 
   static #CREDENTIAL_TERM_REGEX =
     /\b(pin(?:\s+(?:atm|kartu|bank|dana|ovo|gopay|shopeepay|transaksi|m-?banking|akun))?|m-?pin|password|kata\s+sandi|sandi\s+akun|passcode|passphrase|cvv|cvc|kode\s+cvv|kode\s+keamanan\s+kartu|(?:username|user\s*id|nama\s+pengguna|email)\s+(?:dan|&|serta|\+|\/)\s+(?:pin|password|kata\s+sandi|sandi)|(?:username|user\s*id)\s+akun|akses\s+login|detail\s+login|data\s+login|kredensial\s+(?:akun|login))\b/i;
