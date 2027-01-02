@@ -1645,6 +1645,37 @@ class PhishGuardApp {
             navToggle.focus();
           }
         });
+        this.#document.addEventListener('click', (event) => {
+          const isOpen = Boolean(
+            navLinks.classList &&
+              typeof navLinks.classList.contains === 'function' &&
+              navLinks.classList.contains('is-open')
+          );
+          if (!isOpen) return;
+          const target = event ? event.target : null;
+          const insideToggle =
+            target === navToggle ||
+            (typeof navToggle.contains === 'function' && navToggle.contains(target));
+          const insideLinks =
+            target === navLinks ||
+            (typeof navLinks.contains === 'function' && navLinks.contains(target));
+          if (!insideToggle && !insideLinks) {
+            syncNavToggleState(false);
+          }
+        });
+      }
+      if (typeof navLinks.addEventListener === 'function') {
+        navLinks.addEventListener('click', (event) => {
+          const target = event ? event.target : null;
+          if (
+            target &&
+            target.classList &&
+            typeof target.classList.contains === 'function' &&
+            target.classList.contains('nav-link')
+          ) {
+            syncNavToggleState(false);
+          }
+        });
       }
     }
 
