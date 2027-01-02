@@ -407,7 +407,8 @@ class HistoryManager {
    * @returns {Object}
    */
   #buildPrivacySafeRecord(data) {
-    const score = Math.min(100, Math.max(0, Math.round(data.score)));
+    const clamped = Math.min(100, Math.max(0, Math.round(data.score)));
+    const score = clamped === 0 ? 0 : clamped;
     const { riskLevel, category, categoryKey } = HistoryManager.#resolveClassification(data, score);
     const rawOriginalMessage = typeof data.message === 'string' ? data.message.trim() : '';
 
@@ -485,7 +486,16 @@ class HistoryManager {
     const normalizeLevel = (raw) => {
       if (typeof raw !== 'string') return '';
       const clean = raw.trim().toLowerCase();
-      if (clean === 'critical' || clean === 'critical risk' || clean === 'sangat tinggi') return 'Critical';
+      if (
+        clean === 'critical' ||
+        clean === 'critical risk' ||
+        clean === 'sangat tinggi' ||
+        clean === 'very high' ||
+        clean === 'very-high' ||
+        clean === 'very_high'
+      ) {
+        return 'Critical';
+      }
       if (clean === 'high' || clean === 'high risk' || clean === 'tinggi') return 'High';
       if (clean === 'medium' || clean === 'medium risk' || clean === 'sedang') return 'Medium';
       if (clean === 'low' || clean === 'low risk' || clean === 'rendah') return 'Low';
@@ -909,7 +919,8 @@ class HistoryManager {
       return null;
     }
 
-    const score = Math.min(100, Math.max(0, Math.round(rawItem.score)));
+    const clamped = Math.min(100, Math.max(0, Math.round(rawItem.score)));
+    const score = clamped === 0 ? 0 : clamped;
     const { riskLevel, category, categoryKey } = HistoryManager.#resolveClassification(rawItem, score);
 
     let cleanId = typeof rawItem.id === 'string' && rawItem.id.trim() ? rawItem.id.trim() : '';
