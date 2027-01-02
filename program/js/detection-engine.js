@@ -506,10 +506,14 @@ class DetectionEngine {
     const recommendations = DetectionEngine.#extractUniqueRecommendations(dedupedIndicators);
 
     const calculation = this.#riskCalculator.calculate(dedupedIndicators);
-    const safeScore =
-      calculation && typeof calculation.score === 'number' && Number.isFinite(calculation.score)
+    if (!calculation || typeof calculation !== 'object' || Array.isArray(calculation)) {
+      throw new TypeError('RiskCalculator.calculate() harus mengembalikan objek hasil skor.');
+    }
+    const clampedScore =
+      typeof calculation.score === 'number' && Number.isFinite(calculation.score)
         ? Math.min(100, Math.max(0, Math.round(calculation.score)))
         : 0;
+    const safeScore = clampedScore === 0 ? 0 : clampedScore;
 
     const scanResult = new this.#ScanResultClass({
       message: normalizedMessage,
