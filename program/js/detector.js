@@ -2534,6 +2534,7 @@ class ScamDetector extends BaseDetector {
     for (const rule of this.#rules) {
       const evidence = rule.match(sentences, check.normalized);
       if (!evidence) continue;
+      if (typeof evidence === 'string' && !evidence.trim()) continue;
 
       indicators.push(
         this.createIndicator({
@@ -2544,7 +2545,7 @@ class ScamDetector extends BaseDetector {
           weight: rule.weight ?? 20,
           description: rule.description,
           reason: rule.reason,
-          evidence: typeof evidence === 'string' ? evidence : sentences[0],
+          evidence: typeof evidence === 'string' ? evidence.trim() : sentences[0],
           recommendation: rule.recommendation
         })
       );
