@@ -754,12 +754,34 @@ class DetectionEngine {
         flags: Array.isArray(entry.flags)
           ? entry.flags
               .filter((flag) => flag && typeof flag === 'object' && !Array.isArray(flag))
-              .map((flag) => ({
-                id: typeof flag.id === 'string' ? flag.id : '',
-                label: typeof flag.label === 'string' ? flag.label : '',
-                severity: typeof flag.severity === 'string' ? flag.severity : 'Low',
-                detail: typeof flag.detail === 'string' ? flag.detail : ''
-              }))
+              .map((flag) => {
+                const rawFlagId =
+                  typeof flag.id === 'string' ? DetectionEngine.#sanitizeLabel(flag.id) : '';
+                const cleanFlagId = DetectionEngine.#FORBIDDEN_KEYS.has(rawFlagId) ? '' : rawFlagId;
+                const rawSev = typeof flag.severity === 'string' ? flag.severity.trim() : '';
+                const normalizedFlagSev =
+                  rawSev === 'Very High'
+                    ? 'Critical'
+                    : DetectionEngine.VALID_SEVERITIES.includes(rawSev)
+                      ? rawSev
+                      : 'Low';
+                const cleanDetail =
+                  typeof flag.detail === 'string'
+                    ? flag.detail
+                        .replace(DetectionEngine.#INVISIBLE_CHARS_REGEX, '')
+                        .replace(DetectionEngine.#CONTROL_CHARS_REGEX, ' ')
+                        .trim()
+                    : '';
+                return {
+                  id: cleanFlagId,
+                  label:
+                    typeof flag.label === 'string'
+                      ? DetectionEngine.#sanitizeLabel(flag.label)
+                      : '',
+                  severity: normalizedFlagSev,
+                  detail: cleanDetail
+                };
+              })
           : [],
         note: cleanNote
       });
