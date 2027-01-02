@@ -1228,7 +1228,19 @@ class PhishGuardApp {
       });
     }
 
-    const evaluation = this.#evaluateDemoMessage(message);
+    const demoBox = this.#getElement('demo-message-box');
+    if (demoBox && typeof demoBox.setAttribute === 'function') {
+      demoBox.setAttribute('aria-busy', 'true');
+    }
+
+    let evaluation;
+    try {
+      evaluation = this.#evaluateDemoMessage(message);
+    } finally {
+      if (demoBox && typeof demoBox.setAttribute === 'function') {
+        demoBox.setAttribute('aria-busy', 'false');
+      }
+    }
     this.#activeDemoPreset = key;
 
     if (evaluation.ok && evaluation.snapshot) {
