@@ -694,6 +694,7 @@ class DetectionEngine {
     return value
       .replace(DetectionEngine.#INVISIBLE_CHARS_REGEX, '')
       .replace(DetectionEngine.#CONTROL_CHARS_REGEX, ' ')
+      .replace(/(https?:\/\/)([^/\s:@]+):([^/\s@]+)@/gi, '$1[TERSEMBUNYI]@')
       .trim()
       .slice(0, 140);
   }
