@@ -2688,6 +2688,13 @@ class PhishGuardApp {
     if (dialogEl.classList) {
       dialogEl.classList.add('is-open');
     }
+    const focusTarget =
+      typeof dialogEl.querySelector === 'function'
+        ? dialogEl.querySelector('[data-close-modal]') || dialogEl
+        : dialogEl;
+    if (focusTarget && typeof focusTarget.focus === 'function') {
+      focusTarget.focus();
+    }
   }
 
   #closeDialog(dialogEl) {
