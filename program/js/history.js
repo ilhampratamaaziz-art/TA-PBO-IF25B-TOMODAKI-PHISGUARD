@@ -1051,7 +1051,10 @@ class HistoryManager {
       return entries;
     }
     return entries
-      .map((item, idx) => ({ item, idx, ms: Date.parse(item.timestamp) || 0 }))
+      .map((item, idx) => {
+        const parsed = Date.parse(item.timestamp);
+        return { item, idx, ms: Number.isNaN(parsed) ? 0 : parsed };
+      })
       .sort((a, b) => {
         if (b.ms !== a.ms) {
           return b.ms - a.ms;
