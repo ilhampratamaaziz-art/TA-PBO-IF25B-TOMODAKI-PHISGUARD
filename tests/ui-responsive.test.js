@@ -53,9 +53,15 @@ describe('PHISHGUARD UI/UX, Assets & Responsive Verification (Phase 5)', () => {
 
     const svg = fs.readFileSync(path.join(PROGRAM_DIR, 'assets', 'icons', 'shield-logo.svg'), 'utf8');
     assert.match(svg, /<svg\b[^>]*viewBox=/i);
+
+    const heroSvg = fs.readFileSync(
+      path.join(PROGRAM_DIR, 'assets', 'illustrations', 'hero-security.svg'),
+      'utf8'
+    );
+    assert.match(heroSvg, /<svg\b[^>]*viewBox=/i);
   });
 
-  it('2. memastikan seluruh stylesheet valid, menjaga token dark mode, dan mendukung 5 rentang viewport (375px–1920px)', () => {
+  it('2. memastikan seluruh stylesheet valid, menjaga token Light Security Dashboard, dan mendukung 5 rentang viewport (375px–1920px)', () => {
     const cssFiles = ['style.css', 'scanner.css', 'history.css'];
     const combinedCss = cssFiles
       .map((name) => {
@@ -68,12 +74,20 @@ describe('PHISHGUARD UI/UX, Assets & Responsive Verification (Phase 5)', () => {
       })
       .join('\n');
 
-    // Token desain gelap & badge seluruh level risiko + tag demo tersedia
+    // Token desain Light Security Dashboard & badge seluruh level risiko + tag demo tersedia
     for (const token of [
-      '--color-bg: #070D1A',
-      '--color-surface: #101B2E',
-      '--color-primary: #2563EB',
-      '--color-electric: #00B8FF',
+      '--color-bg: #F5F8FC',
+      '--color-surface: #FFFFFF',
+      '--color-primary: #17365D',
+      '--color-blue: #2563EB',
+      '--color-teal: #0D9488',
+      '--color-text: #172B4D',
+      '--color-text-secondary: #64748B',
+      '--color-border: #E2E8F0',
+      '--risk-low: #16A34A',
+      '--risk-medium: #D97706',
+      '--risk-high: #EA580C',
+      '--risk-critical: #DC2626',
       '.risk-badge--low',
       '.risk-badge--medium',
       '.risk-badge--high',
@@ -85,7 +99,14 @@ describe('PHISHGUARD UI/UX, Assets & Responsive Verification (Phase 5)', () => {
       '.demo-tag--error',
       '.nav-links.is-open',
       '.toast-container',
-      '.site-footer'
+      '.site-footer',
+      '.char-counter--warn',
+      '.char-counter--over',
+      '.sample-chip.is-selected',
+      '.history-result-meta',
+      'scroll-margin-top:',
+      '@media (forced-colors: active)',
+      '@media print'
     ]) {
       assert.ok(combinedCss.includes(token), `Stylesheet harus mendefinisikan selector/token ${token}`);
     }
@@ -121,6 +142,7 @@ describe('PHISHGUARD UI/UX, Assets & Responsive Verification (Phase 5)', () => {
     for (const page of ['index.html', 'scanner.html', 'history.html']) {
       const html = fs.readFileSync(path.join(PROGRAM_DIR, page), 'utf8');
       assert.match(html, /<meta\s+name=["']viewport["']\s+content=["']width=device-width,\s*initial-scale=1\.0["']/i);
+      assert.match(html, /<a\s+href=["']#main-content["']\s+class=["']skip-link["']/i);
       assert.match(html, /<main\b/i);
       assert.match(html, /id=["']nav-toggle["'][^>]*aria-expanded=["']false["'][^>]*aria-controls=["']nav-links["']/i);
       assert.match(html, /id=["']toast-container["'][^>]*aria-live=["']polite["']/i);
