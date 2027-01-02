@@ -3,10 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#102B4E">
-  <meta name="description" content="PhishGuard membantu mendeteksi pesan penipuan dan phishing secara lokal di browser.">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#F5F8FC">
+  <meta name="description" content="PhishGuard membantu mendeteksi indikasi penipuan dan phishing pada pesan WhatsApp, SMS, atau email secara lokal di browser.">
   <meta name="application-name" content="PhishGuard">
-  <title>PhishGuard — Online Scam & Phishing Detector</title>
+  <title>PhishGuard — Online Scam &amp; Phishing Detector</title>
   <link rel="icon" type="image/svg+xml" href="assets/icons/shield-logo.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,10 +15,12 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-page="dashboard">
+  <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
+
   <header class="site-header">
     <div class="container nav-bar">
       <a href="index.html" class="brand-link" aria-label="PhishGuard Beranda">
-        <img src="assets/icons/shield-logo.svg" alt="" class="brand-logo" width="34" height="34" decoding="async">
+        <img src="assets/icons/shield-logo.svg" alt="" class="brand-logo" width="32" height="32" decoding="async">
         <span>PhishGuard</span>
       </a>
 
@@ -52,13 +55,14 @@
       </div>
     </div>
   </header>
+
   <main id="main-content">
     <!-- Hero Section -->
     <section class="hero" aria-labelledby="hero-heading">
       <div class="container hero-grid">
         <div class="hero-content">
           <div class="hero-tagline">
-            <span class="pulse-dot" aria-hidden="true"></span>
+            <span class="tagline-dot" aria-hidden="true"></span>
             Online Scam &amp; Phishing Detector
           </div>
           <h1 id="hero-heading">
@@ -66,7 +70,7 @@
             <span class="hero-highlight">Penipuan Online</span>
           </h1>
           <p class="hero-description">
-            Detect Suspicious Messages. Stay Safe Online. Tempel pesan dari WhatsApp, SMS, atau email di PhishGuard untuk menganalisis pola penipuan, karakteristik URL, skor risiko, dan langkah keamanan langsung di browser.
+            Analisis pesan WhatsApp, SMS, atau email untuk mendeteksi indikasi penipuan, phishing, dan tautan berbahaya secara cepat dan mudah.
           </p>
 
           <div class="hero-cta-group">
@@ -85,119 +89,34 @@
           <div class="hero-trust-note">
             <span class="hero-trust-item">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
-                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                <path d="m9 12 2 2 4-4"/>
               </svg>
-              Diproses 100% lokal di perangkat Anda
+              Diproses 100% di perangkat Anda
             </span>
             <span class="hero-trust-item">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
               </svg>
-              Tidak membuka tautan secara otomatis
+              Tidak membuka tautan otomatis
             </span>
           </div>
         </div>
 
-        <!-- Interactive Live Detection Showcase -->
-        <aside class="hero-demo" aria-label="Simulasi langsung mesin deteksi PhishGuard">
-          <div class="demo-topbar">
-            <div class="demo-title">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#00B8FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
-                <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
-                <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
-                <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
-                <line x1="7" y1="12" x2="17" y2="12"/>
-              </svg>
-              Simulasi Deteksi Langsung
-            </div>
-            <div class="demo-tabs" role="tablist" aria-label="Contoh skenario pesan">
-              <button type="button" id="demo-tab-otp" class="demo-tab active" role="tab" aria-selected="true" aria-controls="demo-message-box" data-demo-preset="otp">Modus OTP</button>
-              <button type="button" id="demo-tab-prize" class="demo-tab" role="tab" aria-selected="false" aria-controls="demo-message-box" data-demo-preset="prize">Hadiah Palsu</button>
-              <button type="button" id="demo-tab-education" class="demo-tab" role="tab" aria-selected="false" aria-controls="demo-message-box" data-demo-preset="education">Edukasi OTP</button>
-            </div>
-          </div>
-
-          <div class="demo-message-box" id="demo-message-box" role="tabpanel" aria-label="Pratinjau pesan simulasi">
-            <div class="demo-scan-beam" aria-hidden="true"></div>
-            <div class="demo-message-meta">
-              <span id="demo-source">Simulasi SMS / WhatsApp</span>
-              <span>Rule-Based Engine</span>
-            </div>
-            <p class="demo-message-text" id="demo-message-text"></p>
-          </div>
-
-          <div class="demo-result-bar" aria-live="polite">
-            <div class="demo-score-wrap">
-              <span class="demo-score-num" id="demo-score-num">0</span>
-              <div>
-                <div class="demo-score-meta">Skor Risiko</div>
-                <div class="demo-score-label" id="demo-score-caption" role="status">Menjalankan analisis...</div>
-              </div>
-            </div>
-            <span class="risk-badge" id="demo-risk-badge">Low Risk</span>
-          </div>
-
-          <div class="demo-tags" id="demo-tags" aria-label="Indikator yang terdeteksi pada simulasi"></div>
-        </aside>
-      </div>
-    </section>
-    <!-- Factual Capabilities Strip -->
-    <section class="specs-strip" aria-label="Kemampuan sistem PhishGuard">
-      <div class="container specs-grid">
-        <div class="spec-item">
-          <div class="spec-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
-            </svg>
-          </div>
-          <div>
-            <div class="spec-value">9+ Indikator Pola</div>
-            <p class="spec-label">OTP, kredensial, ancaman blokir, hadiah palsu, urgensi, hingga penyamaran resmi.</p>
-          </div>
-        </div>
-
-        <div class="spec-item">
-          <div class="spec-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
-              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
-            </svg>
-          </div>
-          <div>
-            <div class="spec-value">6 Cek Struktur URL</div>
-            <p class="spec-label">HTTP, IP address, shortener, subdomain, pola aneh, &amp; kemiripan domain.</p>
-          </div>
-        </div>
-
-        <div class="spec-item">
-          <div class="spec-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-              <path d="m9 12 2 2 4-4"/>
-            </svg>
-          </div>
-          <div>
-            <div class="spec-value">Peka Konteks</div>
-            <p class="spec-label">Membedakan pesan edukasi keamanan dari upaya pencurian kode OTP.</p>
-          </div>
-        </div>
-
-        <div class="spec-item">
-          <div class="spec-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-              <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
-              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-            </svg>
-          </div>
-          <div>
-            <div class="spec-value">Privasi Terjaga</div>
-            <p class="spec-label">Berjalan 100% di browser tanpa server. Riwayat disimpan hanya atas perintah Anda.</p>
-          </div>
+        <div class="hero-visual">
+          <img
+            src="assets/illustrations/hero-security.svg"
+            alt="Ilustrasi keamanan digital PhishGuard yang memeriksa pesan dan tautan mencurigakan"
+            class="hero-illustration"
+            width="480"
+            height="340"
+            decoding="async"
+          >
         </div>
       </div>
     </section>
+
     <!-- Core Features -->
     <section class="section" id="fitur" aria-labelledby="fitur-heading">
       <div class="container">
