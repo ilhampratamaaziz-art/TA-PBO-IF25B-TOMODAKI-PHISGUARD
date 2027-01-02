@@ -2750,6 +2750,9 @@ class PhishGuardApp {
     const loadingEl = this.#getElement('scan-loading');
     const stepEl = this.#getElement('scan-loading-step');
     const scanBtn = this.#getElement('scan-btn');
+    const rescanBtn = this.#getElement('rescan-btn');
+    const scannerForm = this.#getElement('scanner-form');
+    const busyStr = isLoading ? 'true' : 'false';
     if (loadingEl) {
       if (loadingEl.classList) {
         loadingEl.classList.toggle('is-visible', Boolean(isLoading));
@@ -2757,6 +2760,9 @@ class PhishGuardApp {
       if (typeof loadingEl.setAttribute === 'function') {
         loadingEl.setAttribute('aria-hidden', isLoading ? 'false' : 'true');
       }
+    }
+    if (scannerForm && typeof scannerForm.setAttribute === 'function') {
+      scannerForm.setAttribute('aria-busy', busyStr);
     }
     if (stepEl) {
       stepEl.textContent = isLoading
@@ -2767,6 +2773,18 @@ class PhishGuardApp {
       scanBtn.disabled = Boolean(isLoading);
       if (scanBtn.classList) {
         scanBtn.classList.toggle('is-loading', Boolean(isLoading));
+      }
+      if (typeof scanBtn.setAttribute === 'function') {
+        scanBtn.setAttribute('aria-busy', busyStr);
+      }
+    }
+    if (rescanBtn) {
+      rescanBtn.disabled = Boolean(isLoading);
+      if (rescanBtn.classList) {
+        rescanBtn.classList.toggle('is-loading', Boolean(isLoading));
+      }
+      if (typeof rescanBtn.setAttribute === 'function') {
+        rescanBtn.setAttribute('aria-busy', busyStr);
       }
     }
   }
