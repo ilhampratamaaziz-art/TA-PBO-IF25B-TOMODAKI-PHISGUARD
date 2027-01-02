@@ -814,6 +814,13 @@ class PhishGuardApp {
       return { ok: false, text: '', error: busyErr };
     }
 
+    const focusMessageInput = () => {
+      const messageInput = this.#getElement('message-input');
+      if (messageInput && typeof messageInput.focus === 'function') {
+        messageInput.focus();
+      }
+    };
+
     const clipboard = this.#navigator && this.#navigator.clipboard;
     if (!clipboard || typeof clipboard.readText !== 'function') {
       const err = {
@@ -821,6 +828,7 @@ class PhishGuardApp {
         message: 'Akses clipboard tidak tersedia di browser ini. Tempel pesan secara manual.'
       };
       this.#showToast(err.message, 'warning');
+      focusMessageInput();
       return { ok: false, text: '', error: err };
     }
 
@@ -829,13 +837,6 @@ class PhishGuardApp {
     if (pasteBtn && typeof pasteBtn.setAttribute === 'function') {
       pasteBtn.setAttribute('aria-busy', 'true');
     }
-
-    const focusMessageInput = () => {
-      const messageInput = this.#getElement('message-input');
-      if (messageInput && typeof messageInput.focus === 'function') {
-        messageInput.focus();
-      }
-    };
 
     try {
       const clipText = await clipboard.readText();
@@ -856,6 +857,7 @@ class PhishGuardApp {
       this.#updateCharacterCounter(clipText.length);
       this.#clearValidationAlert();
       this.#clearActiveResultForFailure();
+      focusMessageInput();
       this.#showToast('Teks dari clipboard berhasil ditempel.', 'success');
 
       return { ok: true, text: clipText, error: null };
