@@ -955,13 +955,21 @@ class HistoryManager {
       categoryKey,
       summary: safeSummary,
       indicatorCount:
-        typeof rawItem.indicatorCount === 'number' && Number.isInteger(rawItem.indicatorCount) && rawItem.indicatorCount >= 0
-          ? rawItem.indicatorCount
-          : safeIndicators.length,
+        Array.isArray(rawItem.indicators)
+          ? safeIndicators.length
+          : typeof rawItem.indicatorCount === 'number' &&
+              Number.isInteger(rawItem.indicatorCount) &&
+              rawItem.indicatorCount >= 0
+            ? rawItem.indicatorCount
+            : safeIndicators.length,
       urlCount:
-        typeof rawItem.urlCount === 'number' && Number.isInteger(rawItem.urlCount) && rawItem.urlCount >= 0
-          ? rawItem.urlCount
-          : safeUrls.length,
+        Array.isArray(rawItem.urls)
+          ? safeUrls.length
+          : typeof rawItem.urlCount === 'number' &&
+              Number.isInteger(rawItem.urlCount) &&
+              rawItem.urlCount >= 0
+            ? rawItem.urlCount
+            : safeUrls.length,
       indicators: safeIndicators,
       urls: safeUrls,
       recommendations: safeRecommendations,
