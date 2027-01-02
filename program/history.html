@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#102B4E">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#F5F8FC">
   <meta name="application-name" content="PhishGuard">
   <title>Riwayat Pemeriksaan — PhishGuard</title>
   <meta name="description" content="Kelola riwayat hasil pemeriksaan pesan mencurigakan yang disimpan secara lokal di browser Anda.">
@@ -16,11 +17,12 @@
   <link rel="stylesheet" href="css/history.css">
 </head>
 <body data-page="history">
-  <!-- Header Navigation -->
+  <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
+
   <header class="site-header">
     <div class="container nav-bar">
       <a href="index.html" class="brand-link" aria-label="PhishGuard Beranda">
-        <img src="assets/icons/shield-logo.svg" alt="" class="brand-logo" width="34" height="34" decoding="async">
+        <img src="assets/icons/shield-logo.svg" alt="" class="brand-logo" width="32" height="32" decoding="async">
         <span>PhishGuard</span>
       </a>
 
@@ -40,8 +42,8 @@
       <div class="nav-actions">
         <a href="scanner.html" class="btn btn-primary btn-sm">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-            <circle cx="11" cy="11" r="8"/>
-            <path d="m21 21-4.3-4.3"/>
+            <path d="M12 5v14"/>
+            <path d="M5 12h14"/>
           </svg>
           Scan Baru
         </a>
@@ -55,12 +57,13 @@
       </div>
     </div>
   </header>
+
   <main class="history-page" id="main-content">
     <div class="container">
       <div class="history-header">
         <div>
           <h1>Riwayat Pemeriksaan</h1>
-          <p>Daftar hasil analisis pesan yang Anda simpan secara manual di localStorage browser ini.</p>
+          <p>Daftar hasil analisis pesan yang Anda simpan secara lokal di browser ini.</p>
         </div>
 
         <div class="history-header-actions">
@@ -81,35 +84,69 @@
           </button>
         </div>
       </div>
-      <!-- Real Local Stats -->
+
+      <!-- KPI Statistics -->
       <section class="history-stats" aria-label="Ringkasan riwayat tersimpan">
         <div class="stat-tile">
-          <p class="stat-tile-label">Total Tersimpan</p>
-          <div class="stat-tile-value" id="stat-total" aria-label="Total riwayat tersimpan">0</div>
+          <div class="stat-tile-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/>
+              <line x1="16" y1="17" x2="8" y2="17"/>
+            </svg>
+          </div>
+          <div class="stat-tile-content">
+            <p class="stat-tile-label">Total Tersimpan</p>
+            <div class="stat-tile-value" id="stat-total" aria-label="Total riwayat tersimpan">0</div>
+          </div>
         </div>
+
         <div class="stat-tile">
-          <p class="stat-tile-label">Risiko Tinggi &amp; Sangat Tinggi</p>
-          <div class="stat-tile-value" id="stat-high-risk" aria-label="Jumlah risiko tinggi dan kritis">0</div>
-          <p class="stat-tile-sub" id="stat-risk-breakdown">
-            Low: <span id="stat-low-count">0</span> &middot;
-            Medium: <span id="stat-medium-count">0</span> &middot;
-            High: <span id="stat-high-count">0</span> &middot;
-            Critical: <span id="stat-critical-count">0</span>
-          </p>
+          <div class="stat-tile-icon stat-tile-icon--danger" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+              <path d="M12 9v4"/>
+              <path d="M12 17h.01"/>
+            </svg>
+          </div>
+          <div class="stat-tile-content">
+            <p class="stat-tile-label">Risiko Tinggi &amp; Sangat Tinggi</p>
+            <div class="stat-tile-value" id="stat-high-risk" aria-label="Jumlah risiko tinggi dan kritis">0</div>
+            <p class="stat-tile-sub" id="stat-risk-breakdown">
+              Low: <span id="stat-low-count">0</span> &middot;
+              Medium: <span id="stat-medium-count">0</span> &middot;
+              High: <span id="stat-high-count">0</span> &middot;
+              Critical: <span id="stat-critical-count">0</span>
+            </p>
+          </div>
         </div>
+
         <div class="stat-tile">
-          <p class="stat-tile-label">Rata-rata Skor Risiko</p>
-          <div class="stat-tile-value" id="stat-avg-score" aria-label="Rata-rata skor risiko tersimpan">0</div>
+          <div class="stat-tile-icon stat-tile-icon--teal" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <path d="M12 20v-6"/>
+              <path d="M6 20V10"/>
+              <path d="M18 20V4"/>
+            </svg>
+          </div>
+          <div class="stat-tile-content">
+            <p class="stat-tile-label">Rata-rata Skor</p>
+            <div class="stat-tile-value" aria-label="Rata-rata skor risiko tersimpan">
+              <span id="stat-avg-score">0</span><span class="stat-tile-unit"> / 100</span>
+            </div>
+          </div>
         </div>
       </section>
-      <!-- Filter & Search -->
+
+      <!-- Filter & Search Controls -->
       <div class="history-controls">
         <div class="filter-group" role="group" aria-label="Filter kategori risiko">
-          <button type="button" class="filter-btn active" data-filter="all" title="Tampilkan semua riwayat pemeriksaan">Semua</button>
-          <button type="button" class="filter-btn" data-filter="critical" title="Filter riwayat dengan risiko kritis">Kritis</button>
-          <button type="button" class="filter-btn" data-filter="high" title="Filter riwayat dengan risiko tinggi">Risiko Tinggi</button>
-          <button type="button" class="filter-btn" data-filter="medium" title="Filter riwayat dengan risiko sedang">Sedang</button>
-          <button type="button" class="filter-btn" data-filter="low" title="Filter riwayat dengan risiko rendah">Rendah</button>
+          <button type="button" class="filter-btn active" data-filter="all" aria-pressed="true" title="Tampilkan semua riwayat pemeriksaan">Semua</button>
+          <button type="button" class="filter-btn" data-filter="critical" aria-pressed="false" title="Filter riwayat dengan risiko sangat tinggi">Kritis</button>
+          <button type="button" class="filter-btn" data-filter="high" aria-pressed="false" title="Filter riwayat dengan risiko tinggi">Risiko Tinggi</button>
+          <button type="button" class="filter-btn" data-filter="medium" aria-pressed="false" title="Filter riwayat dengan risiko sedang">Sedang</button>
+          <button type="button" class="filter-btn" data-filter="low" aria-pressed="false" title="Filter riwayat dengan risiko rendah">Rendah</button>
         </div>
 
         <button type="button" class="btn btn-ghost btn-sm is-hidden" id="reset-history-filters-btn" title="Atur ulang semua filter riwayat">Reset Filter</button>
@@ -123,7 +160,11 @@
           <input type="search" id="history-search" class="search-input" placeholder="Cari kategori, risiko, atau indikator..." autocomplete="off" spellcheck="false">
         </div>
       </div>
-      <!-- Dark History Table -->
+
+      <!-- Live Filtered Count -->
+      <p class="history-result-meta is-hidden" id="history-result-count" role="status" aria-live="polite"></p>
+
+      <!-- History Table -->
       <div class="history-table-wrap is-hidden" id="history-table-wrap">
         <table class="history-table" aria-label="Tabel riwayat pemeriksaan pesan">
           <thead>
@@ -139,6 +180,7 @@
           <tbody id="history-tbody" aria-live="polite"></tbody>
         </table>
       </div>
+
       <!-- Empty State -->
       <section class="history-empty" id="history-empty">
         <div class="history-empty-icon" aria-hidden="true">
@@ -155,6 +197,7 @@
       </section>
     </div>
   </main>
+
   <!-- Detail Modal -->
   <dialog class="pg-modal" id="detail-modal" aria-labelledby="detail-modal-title" aria-describedby="detail-modal-body">
     <div class="modal-header">
@@ -172,6 +215,7 @@
       <button type="button" class="btn btn-secondary btn-sm" data-close-modal="detail-modal">Tutup</button>
     </div>
   </dialog>
+
   <!-- Confirm Clear All Modal -->
   <dialog class="pg-modal pg-modal--sm" id="confirm-clear-modal" aria-labelledby="confirm-clear-title" aria-describedby="confirm-clear-desc">
     <div class="modal-header">
@@ -193,7 +237,7 @@
       <button type="button" class="btn btn-danger-solid btn-sm" id="confirm-clear-btn">Ya, Hapus Semua</button>
     </div>
   </dialog>
-  <!-- Footer -->
+
   <footer class="site-footer">
     <div class="container">
       <div class="footer-bottom footer-bottom--compact">
