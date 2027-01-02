@@ -1955,6 +1955,13 @@ class PhishGuardApp {
       };
       searchInput.addEventListener('input', handleSearchInput);
       searchInput.addEventListener('search', handleSearchInput);
+      searchInput.addEventListener('keydown', (event) => {
+        if (event && event.key === 'Escape' && searchInput.value) {
+          searchInput.value = '';
+          this.#historyQuery = '';
+          this.#syncHistoryViews();
+        }
+      });
     }
 
     if (typeof this.#document.querySelectorAll === 'function') {
@@ -2076,6 +2083,12 @@ class PhishGuardApp {
 
     const detailModal = this.#getElement('detail-modal');
     if (detailModal && typeof detailModal.addEventListener === 'function') {
+      detailModal.addEventListener('click', (event) => {
+        if (event && event.target === detailModal) {
+          this.#clearActiveDetailMetadata();
+          this.#closeDialog(detailModal);
+        }
+      });
       detailModal.addEventListener('close', () => {
         this.#clearActiveDetailMetadata();
         if (detailModal.classList) {
@@ -2087,6 +2100,11 @@ class PhishGuardApp {
 
     const confirmClearModal = this.#getElement('confirm-clear-modal');
     if (confirmClearModal && typeof confirmClearModal.addEventListener === 'function') {
+      confirmClearModal.addEventListener('click', (event) => {
+        if (event && event.target === confirmClearModal) {
+          this.#closeDialog(confirmClearModal);
+        }
+      });
       confirmClearModal.addEventListener('close', () => {
         if (confirmClearModal.classList) {
           confirmClearModal.classList.remove('is-open');
@@ -3355,6 +3373,17 @@ class PhishGuardApp {
       criteria.riskLevel = this.#historyFilter;
     }
     const records = this.getHistory(criteria);
+
+    const resultCountEl = this.#getElement('history-result-count');
+    if (resultCountEl) {
+      const showCount = stats.totalScans > 0 && hasActiveFilter && !storageError;
+      if (resultCountEl.classList) {
+        resultCountEl.classList.toggle('is-hidden', !showCount);
+      }
+      resultCountEl.textContent = showCount
+        ? `Menampilkan ${records.length} dari ${stats.totalScans} riwayat tersimpan.`
+        : '';
+    }
 
     if (storageError) {
       this.#lastError = {
