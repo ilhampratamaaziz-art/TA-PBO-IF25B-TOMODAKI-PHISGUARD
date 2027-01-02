@@ -218,6 +218,15 @@ class DetectionEngine {
     return uniqueDetectors;
   }
 
+  static #sanitizeLabel(value) {
+    if (typeof value !== 'string') return '';
+    return value
+      .replace(DetectionEngine.#INVISIBLE_CHARS_REGEX, '')
+      .replace(DetectionEngine.#CONTROL_CHARS_REGEX, ' ')
+      .trim()
+      .slice(0, 80);
+  }
+
   /**
    * Mengambil nama detector yang dapat dibaca untuk pelaporan dan diagnostik.
    * @param {Object} detector
@@ -227,16 +236,19 @@ class DetectionEngine {
   static #resolveDetectorName(detector, index) {
     if (detector && typeof detector.getName === 'function') {
       try {
-        const name = detector.getName();
-        if (typeof name === 'string' && name.trim()) {
-          return name.trim();
+        const clean = DetectionEngine.#sanitizeLabel(detector.getName());
+        if (clean) {
+          return clean;
         }
       } catch {
         // Fallback ke nama konstruktor jika getter gagal
       }
     }
     if (detector && detector.constructor && detector.constructor.name && detector.constructor.name !== 'Object') {
-      return detector.constructor.name;
+      const ctorClean = DetectionEngine.#sanitizeLabel(detector.constructor.name);
+      if (ctorClean) {
+        return ctorClean;
+      }
     }
     return `Detector#${index + 1}`;
   }
@@ -249,9 +261,9 @@ class DetectionEngine {
   static #resolveDetectorCategory(detector) {
     if (detector && typeof detector.getCategory === 'function') {
       try {
-        const category = detector.getCategory();
-        if (typeof category === 'string' && category.trim()) {
-          return category.trim();
+        const clean = DetectionEngine.#sanitizeLabel(detector.getCategory());
+        if (clean) {
+          return clean;
         }
       } catch {
         // Fallback ke kategori umum
