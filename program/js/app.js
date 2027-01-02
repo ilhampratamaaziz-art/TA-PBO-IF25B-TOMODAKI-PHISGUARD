@@ -848,7 +848,7 @@ class PhishGuardApp {
    */
   applySampleMessage(sampleKey) {
     if (typeof sampleKey !== 'string') return false;
-    const key = sampleKey.trim();
+    const key = sampleKey.trim().toLowerCase();
     if (!key || PhishGuardApp.#FORBIDDEN_KEYS.has(key)) {
       return false;
     }
