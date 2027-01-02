@@ -65,6 +65,7 @@ class BaseDetector extends DetectionStrategy {
   static #FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
   static #INVISIBLE_CHARS_REGEX = /[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u00AD]/g;
   static #CONTROL_CHARS_REGEX = /[\x00-\x1F\x7F]+/g;
+  static #NON_WHITESPACE_CONTROL_CHARS_REGEX = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]+/g;
   static #PREVENTIVE_CONTEXT_PATTERNS = [
     /\bjangan\s+pernah\s+(memberikan|memberi|bagikan|membagikan|berikan|kirim|kirimkan|sebutkan|kasih|klik|transfer|isi|masukkan)\b/i,
     /\bjangan\s+(berikan|bagikan|membagikan|kasih|kirim|kirimkan|sebutkan|percaya|klik|membuka|buka|mengklik|transfer)\b/i,
@@ -164,7 +165,10 @@ class BaseDetector extends DetectionStrategy {
       };
     }
 
-    const cleaned = message.replace(BaseDetector.#INVISIBLE_CHARS_REGEX, '').trim();
+    const cleaned = message
+      .replace(BaseDetector.#INVISIBLE_CHARS_REGEX, '')
+      .replace(BaseDetector.#NON_WHITESPACE_CONTROL_CHARS_REGEX, '')
+      .trim();
     if (!cleaned) {
       return {
         valid: false,
