@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#102B4E">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#F5F8FC">
   <meta name="application-name" content="PhishGuard">
   <title>Message Scanner — PhishGuard</title>
   <meta name="description" content="Analisis teks pesan mencurigakan dari WhatsApp, SMS, atau email menggunakan mesin deteksi berbasis aturan PhishGuard.">
@@ -15,11 +16,12 @@
   <link rel="stylesheet" href="css/scanner.css">
 </head>
 <body data-page="scanner">
-  <!-- Header Navigation -->
+  <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
+
   <header class="site-header">
     <div class="container nav-bar">
       <a href="index.html" class="brand-link" aria-label="PhishGuard Beranda">
-        <img src="assets/icons/shield-logo.svg" alt="" class="brand-logo" width="34" height="34" decoding="async">
+        <img src="assets/icons/shield-logo.svg" alt="" class="brand-logo" width="32" height="32" decoding="async">
         <span>PhishGuard</span>
       </a>
 
@@ -37,7 +39,7 @@
       </nav>
 
       <div class="nav-actions">
-        <a href="history.html" class="btn btn-secondary btn-sm">
+        <a href="history.html" class="btn btn-primary btn-sm">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
             <circle cx="12" cy="12" r="10"/>
             <polyline points="12 6 12 12 16 14"/>
@@ -57,20 +59,20 @@
 
   <main class="scanner-page" id="main-content">
     <div class="container">
-      <!-- Page Intro -->
       <div class="page-intro">
         <div>
           <h1 id="scanner-page-title">Cek Pesan Mencurigakan</h1>
-          <p>Tempelkan pesan dari WhatsApp, SMS, atau email untuk menganalisis indikasi penipuan, phishing, atau pola URL mencurigakan.</p>
+          <p>Tempelkan pesan dari WhatsApp, SMS, atau email untuk menganalisis indikasi penipuan, phishing, dan tautan berbahaya.</p>
         </div>
         <div class="privacy-pill">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
             <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
             <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
           </svg>
-          Analisis berjalan 100% lokal di browser
+          Diproses 100% lokal di browser
         </div>
       </div>
+
       <!-- 2-Column Scanner Workspace -->
       <div class="scanner-workspace">
         <div>
@@ -87,7 +89,7 @@
                   autocapitalize="off"
                 ></textarea>
                 <div class="scanner-counter-row">
-                  <span>Input diperlakukan sebagai teks mentah (aman dari skrip)</span>
+                  <span class="scanner-shortcut-hint">Tekan <kbd>Ctrl</kbd>+<kbd>Enter</kbd> untuk menganalisis cepat</span>
                   <span class="char-counter" id="char-counter" role="status" aria-live="polite">0 / 5.000 karakter</span>
                 </div>
               </div>
@@ -121,7 +123,7 @@
               </div>
             </div>
 
-            <div class="validation-alert" id="validation-alert" role="alert" aria-live="assertive">
+            <div class="validation-alert" id="validation-alert" role="alert" aria-live="assertive" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
                 <circle cx="12" cy="12" r="10"/>
                 <line x1="12" y1="8" x2="12" y2="12"/>
@@ -131,7 +133,8 @@
             </div>
           </form>
         </div>
-        <!-- Contoh Pesan Sidebar -->
+
+        <!-- Sample Messages Sidebar -->
         <aside class="samples-panel" aria-label="Contoh pesan uji cepat">
           <h2 class="samples-heading">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -163,8 +166,9 @@
           </div>
         </aside>
       </div>
-      <!-- Scanning Loading State -->
-      <section class="scan-loading" id="scan-loading" role="status" aria-live="polite" aria-label="Proses analisis berjalan">
+
+      <!-- Loading State -->
+      <section class="scan-loading" id="scan-loading" role="status" aria-live="polite" aria-hidden="true" aria-label="Proses analisis berjalan">
         <div class="scan-progress-track">
           <div class="scan-progress-bar"></div>
         </div>
@@ -178,11 +182,11 @@
         <h2>Sedang menganalisis pesan...</h2>
         <p class="scan-loading-step" id="scan-loading-step">Memeriksa konteks kalimat dan pola risiko</p>
       </section>
+
       <!-- Analysis Result Section -->
-      <section class="result-section" id="result-section" aria-live="polite" aria-label="Hasil analisis pesan">
+      <section class="result-section" id="result-section" aria-live="polite" aria-hidden="true" aria-label="Hasil analisis pesan">
         <h2 class="result-section-heading">Hasil Analisis</h2>
 
-        <!-- Top Grid: Gauge Overview + Detail Hasil -->
         <div class="result-top-grid">
           <div class="result-overview">
             <div class="score-gauge" aria-label="Grafik skor risiko">
@@ -192,7 +196,7 @@
               </svg>
               <div class="gauge-center">
                 <span class="gauge-value" id="result-score-value">0</span>
-                <span class="gauge-max">dari 100</span>
+                <span class="gauge-max">/ 100</span>
               </div>
             </div>
 
@@ -210,7 +214,7 @@
                   <path d="M12 8h.01"/>
                 </svg>
                 <span>
-                  Skor risiko merupakan indikator berdasarkan aturan deteksi lokal PhishGuard, bukan probabilitas atau kepastian mutlak apakah pesan penipuan atau aman.
+                  Skor risiko merupakan indikator berdasarkan aturan deteksi lokal PhishGuard, bukan kepastian mutlak apakah pesan penipuan atau aman.
                 </span>
               </div>
             </div>
@@ -249,9 +253,8 @@
             </div>
           </aside>
         </div>
-        <!-- Detailed Blocks -->
+
         <div class="result-blocks">
-          <!-- Left Column: Indicators + URLs -->
           <div>
             <div class="result-panel">
               <div class="panel-heading">
@@ -281,11 +284,11 @@
               </div>
               <div id="urls-container"></div>
               <p class="local-check-note">
-                PhishGuard hanya memeriksa pola teks dan struktur URL secara lokal—tidak membuka tautan dan tidak memeriksa reputasi domain secara online.
+                PhishGuard hanya memeriksa pola teks dan struktur URL secara lokal—tidak membuka tautan secara otomatis.
               </p>
             </div>
           </div>
-          <!-- Right Column: Recommendations + Score Breakdown -->
+
           <div>
             <div class="result-panel">
               <div class="panel-heading">
@@ -294,7 +297,7 @@
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                     <path d="m9 12 2 2 4-4"/>
                   </svg>
-                  Rekomendasi
+                  Rekomendasi Tindakan
                 </h3>
               </div>
               <ul class="recommendation-list" id="recommendations-list"></ul>
@@ -315,7 +318,7 @@
             </div>
           </div>
         </div>
-        <!-- Bottom Action Row -->
+
         <div class="result-actions-bar">
           <button type="button" class="btn btn-secondary" id="rescan-btn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -336,7 +339,7 @@
       </section>
     </div>
   </main>
-  <!-- Footer -->
+
   <footer class="site-footer">
     <div class="container">
       <div class="footer-bottom footer-bottom--compact">
