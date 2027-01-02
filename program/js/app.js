@@ -1995,6 +1995,10 @@ class PhishGuardApp {
     const detailDeleteBtn = this.#getElement('detail-delete-btn');
     if (detailDeleteBtn && typeof detailDeleteBtn.addEventListener === 'function') {
       detailDeleteBtn.addEventListener('click', () => {
+        const modalEl = this.#getElement('detail-modal');
+        if (modalEl && !modalEl.open) {
+          return;
+        }
         const targetId =
           this.#activeDetailId ||
           (detailDeleteBtn.getAttribute ? detailDeleteBtn.getAttribute('data-history-id') : '');
@@ -2022,8 +2026,12 @@ class PhishGuardApp {
     const confirmClearBtn = this.#getElement('confirm-clear-btn');
     if (confirmClearBtn && typeof confirmClearBtn.addEventListener === 'function') {
       confirmClearBtn.addEventListener('click', () => {
+        const confirmModal = this.#getElement('confirm-clear-modal');
+        if (confirmModal && !confirmModal.open) {
+          return;
+        }
         const result = this.clearHistory();
-        this.#closeDialog(this.#getElement('confirm-clear-modal'));
+        this.#closeDialog(confirmModal);
         if (result && result.ok && searchInput && typeof searchInput.focus === 'function') {
           searchInput.focus();
         }
