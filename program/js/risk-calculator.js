@@ -17,6 +17,7 @@
  */
 class ScanResult {
   static #VALID_CATEGORY_KEY_PATTERN = /^[a-z0-9-]+$/;
+  static #FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
   #id;
   #message;
@@ -63,8 +64,11 @@ class ScanResult {
       timestamp
     } = params;
 
+    const cleanId = typeof id === 'string' ? id.trim() : '';
     this.#id =
-      typeof id === 'string' && id.trim().length > 0 ? id.trim() : ScanResult.#generateId();
+      cleanId && !ScanResult.#FORBIDDEN_KEYS.has(cleanId)
+        ? cleanId
+        : ScanResult.#generateId();
     this.#message = typeof message === 'string' ? message : String(message ?? '');
     this.#score = ScanResult.#sanitizeScore(score);
     this.#category =
