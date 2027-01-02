@@ -63,7 +63,7 @@ class BaseDetector extends DetectionStrategy {
   static DEFAULT_MAX_LENGTH = 5000;
   static VALID_SEVERITIES = Object.freeze(['Low', 'Medium', 'High', 'Critical']);
   static #FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-  static #INVISIBLE_CHARS_REGEX = /[\u200B-\u200F\u202A-\u202E\u2060\uFEFF\u00AD]/g;
+  static #INVISIBLE_CHARS_REGEX = /[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u00AD]/g;
   static #CONTROL_CHARS_REGEX = /[\x00-\x1F\x7F]+/g;
   static #PREVENTIVE_CONTEXT_PATTERNS = [
     /\bjangan\s+pernah\s+(memberikan|memberi|bagikan|membagikan|berikan|kirim|kirimkan|sebutkan|kasih|klik|transfer|isi|masukkan)\b/i,
@@ -923,7 +923,7 @@ class URLDetector extends BaseDetector {
       return [];
     }
 
-    const cleanedText = text.replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF\u00AD]/g, '');
+    const cleanedText = text.replace(/[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u00AD]/g, '');
     const tokens = cleanedText.split(/\s+/);
     const seen = new Set();
     const urls = [];
