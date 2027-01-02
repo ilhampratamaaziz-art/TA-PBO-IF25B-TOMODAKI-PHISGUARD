@@ -3230,6 +3230,27 @@ class PhishGuardApp {
       clearAllBtn.disabled = stats.totalScans === 0;
     }
 
+    // Deteksi kendala pembacaan localStorage (mis. storage unavailable atau JSON rusak) secara aman
+    const storageError =
+      this.#historyManager && typeof this.#historyManager.getLastError === 'function'
+        ? this.#historyManager.getLastError()
+        : null;
+
+    if (
+      stats.totalScans === 0 &&
+      !storageError &&
+      (this.#historyFilter !== 'all' ||
+        (typeof this.#historyQuery === 'string' && this.#historyQuery.length > 0))
+    ) {
+      this.#historyFilter = 'all';
+      this.#historyQuery = '';
+      const searchInput = this.#getElement('history-search');
+      if (searchInput) {
+        searchInput.value = '';
+      }
+      this.#syncHistoryFilterButtons();
+    }
+
     const hasActiveFilter =
       (this.#historyFilter && this.#historyFilter !== 'all') ||
       (typeof this.#historyQuery === 'string' && this.#historyQuery.trim().length > 0);
@@ -3247,11 +3268,6 @@ class PhishGuardApp {
     }
     const records = this.getHistory(criteria);
 
-    // Deteksi kendala pembacaan localStorage (mis. storage unavailable atau JSON rusak) secara aman
-    const storageError =
-      this.#historyManager && typeof this.#historyManager.getLastError === 'function'
-        ? this.#historyManager.getLastError()
-        : null;
     if (storageError) {
       this.#lastError = {
         code: storageError.code || 'STORAGE_READ_FAILED',
