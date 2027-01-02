@@ -3284,7 +3284,9 @@ class PhishGuardApp {
         if (storageError) {
           emptyTitle.textContent = 'Riwayat tidak dapat dimuat';
           emptyDesc.textContent =
-            'Terjadi kendala membaca penyimpanan lokal browser atau data riwayat rusak.';
+            storageError.code === 'STORAGE_UNAVAILABLE'
+              ? 'Penyimpanan lokal (localStorage) tidak tersedia atau diblokir oleh browser Anda.'
+              : 'Data riwayat di penyimpanan lokal rusak atau tidak dapat dibaca.';
         } else if (hasActiveFilter && stats.totalScans > 0) {
           emptyTitle.textContent = 'Tidak ada riwayat yang cocok';
           emptyDesc.textContent =
