@@ -141,11 +141,17 @@ class ScanResult {
    * @returns {string}
    */
   static #sanitizeTimestamp(value) {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      const fromEpoch = new Date(value);
+      if (!Number.isNaN(fromEpoch.getTime())) {
+        return fromEpoch.toISOString();
+      }
+    }
     if (typeof value === 'string' && value.trim().length > 0) {
       const trimmed = value.trim();
       const parsed = Date.parse(trimmed);
       if (!Number.isNaN(parsed)) {
-        return trimmed;
+        return new Date(parsed).toISOString();
       }
     }
     return new Date().toISOString();
