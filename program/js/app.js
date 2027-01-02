@@ -1696,7 +1696,12 @@ class PhishGuardApp {
     if (charCounter) {
       const safeLen = Number.isInteger(length) && length >= 0 ? length : 0;
       const overLimit = safeLen > this.#maxLength;
+      const nearLimit = !overLimit && safeLen >= Math.floor(this.#maxLength * 0.85);
       charCounter.textContent = `${safeLen.toLocaleString('id-ID')} / ${this.#maxLength.toLocaleString('id-ID')} karakter`;
+      if (charCounter.classList) {
+        charCounter.classList.toggle('char-counter--warn', nearLimit);
+        charCounter.classList.toggle('char-counter--over', overLimit);
+      }
       if (typeof charCounter.setAttribute === 'function') {
         charCounter.setAttribute('data-over-limit', overLimit ? 'true' : 'false');
         if (overLimit) {
