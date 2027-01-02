@@ -2518,6 +2518,7 @@ class PhishGuardApp {
       if (scoreEl) {
         scoreEl.textContent = '--';
         if (typeof scoreEl.setAttribute === 'function') {
+          scoreEl.setAttribute('data-risk', 'error');
           scoreEl.setAttribute('aria-label', 'Skor risiko tidak tersedia');
         }
       }
@@ -2535,6 +2536,7 @@ class PhishGuardApp {
     if (scoreEl) {
       scoreEl.textContent = String(snapshot.score);
       if (typeof scoreEl.setAttribute === 'function') {
+        scoreEl.setAttribute('data-risk', snapshot.categoryKey || 'low');
         scoreEl.setAttribute('aria-label', `Skor risiko ${snapshot.score} dari 100`);
       }
     }
@@ -3079,6 +3081,10 @@ class PhishGuardApp {
     };
 
     setText('result-score-value', result.score);
+    const scoreValueEl = this.#getElement('result-score-value');
+    if (scoreValueEl && typeof scoreValueEl.setAttribute === 'function') {
+      scoreValueEl.setAttribute('data-risk', result.categoryKey || 'low');
+    }
     setText('detail-score-text', `${result.score} / 100`);
     this.#updateBadgeStyle(this.#getElement('result-category-badge'), result.category, result.categoryKey);
     this.#updateBadgeStyle(this.#getElement('detail-category-badge'), result.category, result.categoryKey);
@@ -3105,6 +3111,13 @@ class PhishGuardApp {
         for (const ind of result.indicators) {
           const card = this.#document.createElement('div');
           card.className = 'indicator-card';
+          const sevKey =
+            typeof ind.severity === 'string' && ind.severity.trim()
+              ? ind.severity.trim().toLowerCase()
+              : 'medium';
+          if (typeof card.setAttribute === 'function') {
+            card.setAttribute('data-severity', sevKey);
+          }
 
           const header = this.#document.createElement('div');
           header.className = 'indicator-card-header';
@@ -3115,6 +3128,9 @@ class PhishGuardApp {
           const meta = this.#document.createElement('span');
           meta.className = 'indicator-meta';
           meta.textContent = `${ind.severity} • ${ind.category}`;
+          if (typeof meta.setAttribute === 'function') {
+            meta.setAttribute('data-severity', sevKey);
+          }
 
           const reason = this.#document.createElement('p');
           reason.textContent = ind.reason;
