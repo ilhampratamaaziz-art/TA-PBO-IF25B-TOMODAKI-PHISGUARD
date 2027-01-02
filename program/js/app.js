@@ -1413,7 +1413,7 @@ class PhishGuardApp {
     const plain = typeof rawResult.toJSON === 'function' ? rawResult.toJSON() : rawResult;
     const score =
       typeof plain.score === 'number' && Number.isFinite(plain.score)
-        ? Math.min(100, Math.max(0, Math.round(plain.score)))
+        ? Math.min(100, Math.max(0, Math.round(plain.score))) || 0
         : 0;
     const categoryKey =
       typeof plain.categoryKey === 'string' && /^[a-z0-9-]+$/.test(plain.categoryKey.trim().toLowerCase())
@@ -2914,7 +2914,7 @@ class PhishGuardApp {
     const circumference = 2 * Math.PI * radius;
     const safeScore =
       typeof score === 'number' && Number.isFinite(score)
-        ? Math.min(100, Math.max(0, Math.round(score)))
+        ? Math.min(100, Math.max(0, Math.round(score))) || 0
         : 0;
     const dashOffset = circumference * (1 - safeScore / 100);
 
