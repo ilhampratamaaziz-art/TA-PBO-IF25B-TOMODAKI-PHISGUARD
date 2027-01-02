@@ -1607,12 +1607,29 @@ class PhishGuardApp {
     // 1. Toggle navigasi mobile (#nav-toggle + #nav-links)
     const navToggle = this.#getElement('nav-toggle');
     const navLinks = this.#getElement('nav-links');
+    const syncNavToggleState = (expanded) => {
+      if (navLinks && navLinks.classList) {
+        navLinks.classList.toggle('is-open', Boolean(expanded));
+      }
+      if (navToggle && typeof navToggle.setAttribute === 'function') {
+        navToggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        navToggle.setAttribute(
+          'aria-label',
+          expanded ? 'Tutup menu navigasi' : 'Buka menu navigasi'
+        );
+      }
+    };
     if (navToggle && navLinks && typeof navToggle.addEventListener === 'function') {
+      syncNavToggleState(
+        Boolean(navLinks.classList && typeof navLinks.classList.contains === 'function' && navLinks.classList.contains('is-open'))
+      );
       navToggle.addEventListener('click', () => {
-        const expanded = navLinks.classList?.toggle('is-open');
-        if (typeof navToggle.setAttribute === 'function') {
-          navToggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-        }
+        const isOpen = Boolean(
+          navLinks.classList &&
+            typeof navLinks.classList.contains === 'function' &&
+            navLinks.classList.contains('is-open')
+        );
+        syncNavToggleState(!isOpen);
       });
     }
 
