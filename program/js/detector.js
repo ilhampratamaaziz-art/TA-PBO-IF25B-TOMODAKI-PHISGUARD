@@ -1137,7 +1137,18 @@ class URLDetector extends BaseDetector {
       };
     }
 
-    const trimmed = rawUrl.trim();
+    const trimmed = rawUrl
+      .replace(/[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u00AD]/g, '')
+      .trim();
+    if (!trimmed) {
+      return {
+        raw: '',
+        hostname: '',
+        protocol: 'unknown',
+        flags: [],
+        note: 'URL kosong atau tidak valid.'
+      };
+    }
     const isEducational = Boolean(context.isEducational);
     const explicitSchemeMatch = trimmed.match(/^([a-z][a-z0-9+.-]*):\/\//i);
     const hasExplicitProtocol = Boolean(explicitSchemeMatch);
