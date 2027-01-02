@@ -709,13 +709,48 @@ class DetectionEngine {
 
     for (const entry of urlList) {
       if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
-      const rawUrl = typeof entry.raw === 'string' ? entry.raw.trim() : '';
+      const rawUrl =
+        typeof entry.raw === 'string'
+          ? entry.raw
+              .replace(DetectionEngine.#INVISIBLE_CHARS_REGEX, '')
+              .replace(DetectionEngine.#CONTROL_CHARS_REGEX, '')
+              .trim()
+          : '';
       if (!rawUrl) continue;
+
+      let cleanHostname =
+        typeof entry.hostname === 'string'
+          ? entry.hostname
+              .replace(DetectionEngine.#INVISIBLE_CHARS_REGEX, '')
+              .replace(DetectionEngine.#CONTROL_CHARS_REGEX, '')
+              .trim()
+              .toLowerCase()
+          : '';
+      if (cleanHostname.includes('@')) {
+        cleanHostname = cleanHostname.slice(cleanHostname.lastIndexOf('@') + 1);
+      }
+
+      const cleanProtocol =
+        typeof entry.protocol === 'string'
+          ? entry.protocol
+              .replace(DetectionEngine.#INVISIBLE_CHARS_REGEX, '')
+              .replace(DetectionEngine.#CONTROL_CHARS_REGEX, '')
+              .trim()
+              .toLowerCase() || 'unknown'
+          : 'unknown';
+
+      const cleanNote =
+        typeof entry.note === 'string'
+          ? entry.note
+              .replace(DetectionEngine.#INVISIBLE_CHARS_REGEX, '')
+              .replace(DetectionEngine.#CONTROL_CHARS_REGEX, ' ')
+              .trim()
+          : '';
 
       cleaned.push({
         raw: rawUrl,
-        hostname: typeof entry.hostname === 'string' ? entry.hostname : '',
-        protocol: typeof entry.protocol === 'string' ? entry.protocol : 'unknown',
+        hostname: cleanHostname,
+        protocol: cleanProtocol,
         flags: Array.isArray(entry.flags)
           ? entry.flags
               .filter((flag) => flag && typeof flag === 'object' && !Array.isArray(flag))
@@ -726,7 +761,7 @@ class DetectionEngine {
                 detail: typeof flag.detail === 'string' ? flag.detail : ''
               }))
           : [],
-        note: typeof entry.note === 'string' ? entry.note : ''
+        note: cleanNote
       });
     }
 
