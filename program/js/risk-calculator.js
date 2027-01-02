@@ -18,6 +18,8 @@
 class ScanResult {
   static #VALID_CATEGORY_KEY_PATTERN = /^[a-z0-9-]+$/;
   static #FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+  static #INVISIBLE_CHARS_REGEX = /[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u00AD]/g;
+  static #CONTROL_CHARS_REGEX = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]+/g;
 
   #id;
   #message;
@@ -64,17 +66,30 @@ class ScanResult {
       timestamp
     } = params;
 
-    const cleanId = typeof id === 'string' ? id.trim() : '';
+    const cleanId =
+      typeof id === 'string' ? ScanResult.#stripUnsafeChars(id).trim() : '';
     this.#id =
       cleanId && !ScanResult.#FORBIDDEN_KEYS.has(cleanId)
         ? cleanId
         : ScanResult.#generateId();
-    this.#message = typeof message === 'string' ? message : String(message ?? '');
+    this.#message =
+      typeof message === 'string'
+        ? message
+        : typeof message === 'symbol'
+          ? ''
+          : String(message ?? '');
     this.#score = ScanResult.#sanitizeScore(score);
-    this.#category =
-      typeof category === 'string' && category.trim().length > 0 ? category.trim() : 'Low Risk';
+    const cleanCategory =
+      typeof category === 'string' ? ScanResult.#stripUnsafeChars(category).trim() : '';
+    this.#category = cleanCategory.length > 0 ? cleanCategory : 'Low Risk';
     this.#categoryKey = ScanResult.#sanitizeCategoryKey(categoryKey);
-    this.#summary = typeof summary === 'string' ? summary : String(summary ?? '');
+    const rawSummary =
+      typeof summary === 'string'
+        ? summary
+        : typeof summary === 'symbol'
+          ? ''
+          : String(summary ?? '');
+    this.#summary = ScanResult.#stripUnsafeChars(rawSummary);
     this.#indicators = ScanResult.#cloneObjectArray(indicators);
     this.#urls = ScanResult.#cloneUrlArray(urls);
     this.#recommendations = ScanResult.#sanitizeRecommendations(recommendations);
@@ -183,13 +198,20 @@ class ScanResult {
     return clean;
   }
 
+  static #stripUnsafeChars(text) {
+    if (typeof text !== 'string') return '';
+    return text
+      .replace(ScanResult.#INVISIBLE_CHARS_REGEX, '')
+      .replace(ScanResult.#CONTROL_CHARS_REGEX, '');
+  }
+
   static #sanitizeRecommendations(list) {
     if (!Array.isArray(list)) return [];
     const seen = new Set();
     const out = [];
     for (const item of list) {
       if (item === null || item === undefined || typeof item === 'symbol') continue;
-      const clean = String(item).trim();
+      const clean = ScanResult.#stripUnsafeChars(String(item)).trim();
       if (!clean) continue;
       const key = clean.toLowerCase();
       if (!seen.has(key)) {
