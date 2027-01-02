@@ -2032,6 +2032,15 @@ class PhishGuardApp {
       });
     }
 
+    const confirmClearModal = this.#getElement('confirm-clear-modal');
+    if (confirmClearModal && typeof confirmClearModal.addEventListener === 'function') {
+      confirmClearModal.addEventListener('close', () => {
+        if (confirmClearModal.classList) {
+          confirmClearModal.classList.remove('is-open');
+        }
+      });
+    }
+
     const demoTabs = this.#queryDashboardTabs();
     demoTabs.forEach((tab, index) => {
       if (!tab || typeof tab.addEventListener !== 'function') return;
