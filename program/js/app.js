@@ -1631,6 +1631,21 @@ class PhishGuardApp {
         );
         syncNavToggleState(!isOpen);
       });
+      if (typeof this.#document.addEventListener === 'function') {
+        this.#document.addEventListener('keydown', (event) => {
+          if (!event || event.key !== 'Escape') return;
+          const isOpen = Boolean(
+            navLinks.classList &&
+              typeof navLinks.classList.contains === 'function' &&
+              navLinks.classList.contains('is-open')
+          );
+          if (!isOpen) return;
+          syncNavToggleState(false);
+          if (typeof navToggle.focus === 'function') {
+            navToggle.focus();
+          }
+        });
+      }
     }
 
     // 2. Elemen halaman Scanner (hanya diikat bila elemen tersedia di DOM)
