@@ -307,24 +307,39 @@ class BaseDetector extends DetectionStrategy {
       recommendation
     } = params;
 
+    const sanitizeField = (val) =>
+      val
+        .replace(BaseDetector.#INVISIBLE_CHARS_REGEX, '')
+        .replace(BaseDetector.#CONTROL_CHARS_REGEX, ' ')
+        .trim();
+
     if (typeof id !== 'string' || !id.trim()) {
       throw new TypeError('ID indikator harus berupa string non-kosong.');
     }
-    const cleanId = id.trim();
+    const cleanId = sanitizeField(id);
+    if (!cleanId) {
+      throw new TypeError('ID indikator harus berupa string non-kosong.');
+    }
     if (BaseDetector.#FORBIDDEN_KEYS.has(cleanId)) {
       throw new Error(`ID indikator "${cleanId}" tidak diizinkan.`);
     }
 
-    if (typeof name !== 'string' || !name.trim()) {
+    const cleanName = typeof name === 'string' ? sanitizeField(name) : '';
+    const cleanDescription = typeof description === 'string' ? sanitizeField(description) : '';
+    const cleanReason = typeof reason === 'string' ? sanitizeField(reason) : '';
+    const cleanRecommendation =
+      typeof recommendation === 'string' ? sanitizeField(recommendation) : '';
+
+    if (!cleanName) {
       throw new TypeError('Nama indikator harus berupa string non-kosong.');
     }
-    if (typeof description !== 'string' || !description.trim()) {
+    if (!cleanDescription) {
       throw new TypeError('Deskripsi indikator harus berupa string non-kosong.');
     }
-    if (typeof reason !== 'string' || !reason.trim()) {
+    if (!cleanReason) {
       throw new TypeError('Alasan deteksi (reason) indikator harus berupa string non-kosong.');
     }
-    if (typeof recommendation !== 'string' || !recommendation.trim()) {
+    if (!cleanRecommendation) {
       throw new TypeError('Rekomendasi indikator harus berupa string non-kosong.');
     }
 
@@ -335,24 +350,25 @@ class BaseDetector extends DetectionStrategy {
 
     const cleanEvidence =
       typeof evidence === 'string'
-        ? evidence
-            .replace(BaseDetector.#INVISIBLE_CHARS_REGEX, '')
-            .replace(BaseDetector.#CONTROL_CHARS_REGEX, ' ')
-            .trim()
-            .slice(0, 140)
+        ? sanitizeField(evidence).slice(0, 140)
         : '';
+
+    const cleanCategory =
+      typeof category === 'string' && sanitizeField(category)
+        ? sanitizeField(category)
+        : this.#category;
 
     return {
       id: cleanId,
-      name: name.trim(),
-      category: typeof category === 'string' && category.trim() ? category.trim() : this.#category,
+      name: cleanName,
+      category: cleanCategory,
       detector: this.#name,
       severity: normalizedSeverity,
-      weight: Math.round(weight),
-      description: description.trim(),
-      reason: reason.trim(),
+      weight: Math.round(weight) === 0 ? 0 : Math.round(weight),
+      description: cleanDescription,
+      reason: cleanReason,
       evidence: cleanEvidence,
-      recommendation: recommendation.trim()
+      recommendation: cleanRecommendation
     };
   }
 
