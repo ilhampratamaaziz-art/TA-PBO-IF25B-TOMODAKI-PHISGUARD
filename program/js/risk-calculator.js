@@ -77,12 +77,7 @@ class ScanResult {
     this.#summary = typeof summary === 'string' ? summary : String(summary ?? '');
     this.#indicators = ScanResult.#cloneObjectArray(indicators);
     this.#urls = ScanResult.#cloneUrlArray(urls);
-    this.#recommendations = Array.isArray(recommendations)
-      ? recommendations
-          .filter((item) => item !== null && item !== undefined)
-          .map((item) => String(item).trim())
-          .filter(Boolean)
-      : [];
+    this.#recommendations = ScanResult.#sanitizeRecommendations(recommendations);
     this.#scoreBreakdown = ScanResult.#cloneObjectArray(scoreBreakdown);
     this.#timestamp = ScanResult.#sanitizeTimestamp(timestamp);
   }
@@ -186,6 +181,23 @@ class ScanResult {
       }
     }
     return clean;
+  }
+
+  static #sanitizeRecommendations(list) {
+    if (!Array.isArray(list)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const item of list) {
+      if (item === null || item === undefined || typeof item === 'symbol') continue;
+      const clean = String(item).trim();
+      if (!clean) continue;
+      const key = clean.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(clean);
+      }
+    }
+    return out;
   }
 
   /**
