@@ -1944,12 +1944,27 @@ class PhishGuardApp {
       });
 
       tab.addEventListener('keydown', (event) => {
-        if (!event || (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft')) return;
+        if (
+          !event ||
+          (event.key !== 'ArrowRight' &&
+            event.key !== 'ArrowLeft' &&
+            event.key !== 'Home' &&
+            event.key !== 'End')
+        ) {
+          return;
+        }
         if (typeof event.preventDefault === 'function') {
           event.preventDefault();
         }
-        const offset = event.key === 'ArrowRight' ? 1 : -1;
-        const nextIdx = (index + offset + demoTabs.length) % demoTabs.length;
+        let nextIdx = index;
+        if (event.key === 'Home') {
+          nextIdx = 0;
+        } else if (event.key === 'End') {
+          nextIdx = demoTabs.length - 1;
+        } else {
+          const offset = event.key === 'ArrowRight' ? 1 : -1;
+          nextIdx = (index + offset + demoTabs.length) % demoTabs.length;
+        }
         const nextTab = demoTabs[nextIdx];
         if (!nextTab) return;
         const nextPreset =
