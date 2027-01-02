@@ -716,6 +716,21 @@ class PhishGuardApp {
    * }}
    */
   saveLastResult() {
+    if (this.#scanning) {
+      const busyErr = {
+        code: 'SCAN_IN_PROGRESS',
+        message: 'Analisis pesan sedang berjalan. Tunggu hingga selesai sebelum menyimpan.'
+      };
+      this.#showToast(busyErr.message, 'info');
+      return {
+        ok: false,
+        saved: false,
+        alreadySaved: false,
+        record: null,
+        error: busyErr
+      };
+    }
+
     if (!this.#lastResult) {
       const noResultErr = {
         code: 'NO_SCAN_RESULT',
