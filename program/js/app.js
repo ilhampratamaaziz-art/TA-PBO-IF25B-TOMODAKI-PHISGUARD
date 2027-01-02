@@ -1996,8 +1996,10 @@ class PhishGuardApp {
         const targetId =
           this.#activeDetailId ||
           (detailDeleteBtn.getAttribute ? detailDeleteBtn.getAttribute('data-history-id') : '');
-        if (targetId) {
-          this.deleteHistoryItem(targetId);
+        if (!targetId) return;
+        const result = this.deleteHistoryItem(targetId);
+        if (result && result.ok && searchInput && typeof searchInput.focus === 'function') {
+          searchInput.focus();
         }
       });
     }
