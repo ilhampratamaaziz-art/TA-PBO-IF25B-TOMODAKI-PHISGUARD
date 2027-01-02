@@ -1711,9 +1711,10 @@ class PhishGuardApp {
     if (messageInput && typeof messageInput.addEventListener === 'function') {
       messageInput.addEventListener('input', () => {
         const len = typeof messageInput.value === 'string' ? messageInput.value.length : 0;
+        const isOverLimit = len > this.#maxLength;
         this.#updateCharacterCounter(len);
-        this.#clearValidationAlert();
-        if (len > this.#maxLength) {
+        this.#clearValidationAlert({ resetInvalid: !isOverLimit });
+        if (isOverLimit) {
           this.#setMessageInputInvalid(true);
         }
         this.#clearActiveResultForFailure();
@@ -2759,7 +2760,7 @@ class PhishGuardApp {
     }
   }
 
-  #clearValidationAlert() {
+  #clearValidationAlert({ resetInvalid = true } = {}) {
     const alertEl = this.#getElement('validation-alert');
     const msgEl = this.#getElement('validation-message');
     if (msgEl) {
@@ -2768,7 +2769,9 @@ class PhishGuardApp {
     if (alertEl && alertEl.classList) {
       alertEl.classList.remove('is-visible');
     }
-    this.#setMessageInputInvalid(false);
+    if (resetInvalid) {
+      this.#setMessageInputInvalid(false);
+    }
   }
 
   #updateGaugeSvg(score, categoryKey) {
