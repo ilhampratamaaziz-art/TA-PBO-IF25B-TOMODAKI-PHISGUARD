@@ -1116,8 +1116,9 @@ class HistoryManager {
    * @returns {Array<Object>}
    */
   static #filterByCriteria(entries, criteria) {
-    const riskFilter =
+    const rawRiskFilter =
       typeof criteria.riskLevel === 'string' ? criteria.riskLevel.trim().toLowerCase() : '';
+    const riskFilter = rawRiskFilter === 'all' ? '' : rawRiskFilter;
     const keyFilter =
       typeof criteria.categoryKey === 'string' ? criteria.categoryKey.trim().toLowerCase() : '';
     const categoryFilter =
