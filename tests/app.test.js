@@ -2859,7 +2859,11 @@ describe('PhishGuardApp (Application Layer)', () => {
 
       assert.equal(/\b(Set-Content|Add-Content)\b/i.test(styleCss), false);
       assert.equal(/^'@/m.test(styleCss), false);
-      assert.match(styleCss, /--color-bg:\s*#070D1A/i);
+      assert.match(styleCss, /--color-bg:\s*#F5F8FC/i);
+      assert.match(styleCss, /--color-surface:\s*#FFFFFF/i);
+      assert.match(styleCss, /--color-primary:\s*#17365D/i);
+      assert.match(styleCss, /--color-blue:\s*#2563EB/i);
+      assert.match(styleCss, /--color-teal:\s*#0D9488/i);
       assert.match(styleCss, /\.site-header\b/);
       assert.match(styleCss, /\.nav-badge\[data-count="0"\]/);
       assert.match(styleCss, /\.demo-tab\.active\b/);
@@ -2879,6 +2883,113 @@ describe('PhishGuardApp (Application Layer)', () => {
           `${page} wajib memuat css/style.css`
         );
       }
+    });
+
+    it('memverifikasi counter warning/over-limit, sample-chip active state, data-severity indikator, Escape search clear, dan backdrop modal close', () => {
+      const sharedStorage = createFakeStorage();
+      const historyManager = new HistoryManager({ storage: sharedStorage });
+
+      // 1. Scanner UX: counter warn (>=85%), counter over (>5000), sample-chip is-selected, data-risk & data-severity
+      const scanDoc = createFakeScannerDocument();
+      const otpChip = scanDoc._sampleChips.find((c) => c.getAttribute('data-sample') === 'otp');
+      const normalChip = scanDoc._sampleChips.find((c) => c.getAttribute('data-sample') === 'normal');
+
+      const scanApp = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager,
+        document: scanDoc,
+        autoSave: false,
+        toastDurationMs: 0
+      });
+      scanApp.initialize();
+
+      const msgInput = scanDoc._elements.get('message-input');
+      const counter = scanDoc._elements.get('char-counter');
+
+      msgInput.value = 'A'.repeat(4300);
+      msgInput.dispatchEvent({ type: 'input' });
+      assert.equal(counter.classList.contains('char-counter--warn'), true);
+      assert.equal(counter.classList.contains('char-counter--over'), false);
+
+      msgInput.value = 'A'.repeat(5005);
+      msgInput.dispatchEvent({ type: 'input' });
+      assert.equal(counter.classList.contains('char-counter--warn'), false);
+      assert.equal(counter.classList.contains('char-counter--over'), true);
+
+      assert.equal(scanApp.applySampleMessage('otp'), true);
+      assert.equal(otpChip.classList.contains('is-selected'), true);
+      assert.equal(otpChip.getAttribute('aria-pressed'), 'true');
+      assert.equal(normalChip.classList.contains('is-selected'), false);
+
+      const res = scanApp.scan(msgInput.value, { autoSave: false });
+      assert.equal(res.ok, true);
+      assert.equal(scanDoc._elements.get('result-score-value').getAttribute('data-risk'), res.result.categoryKey);
+      const indCards = scanDoc._elements.get('indicators-container').children;
+      assert.ok(indCards.length > 0);
+      assert.ok(indCards[0].getAttribute('data-severity'));
+
+      scanApp.saveLastResult();
+
+      // 2. History UX: live filtered count, Escape to clear search, backdrop click close modal
+      const histElements = new Map();
+      for (const id of [
+        'stat-total',
+        'stat-high-risk',
+        'stat-avg-score',
+        'stat-low-count',
+        'stat-medium-count',
+        'stat-high-count',
+        'stat-critical-count',
+        'clear-all-history-btn',
+        'reset-history-filters-btn',
+        'history-search',
+        'history-result-count',
+        'history-table-wrap',
+        'history-tbody',
+        'history-empty',
+        'history-empty-title',
+        'history-empty-desc',
+        'detail-modal',
+        'detail-modal-body',
+        'detail-delete-btn',
+        'confirm-clear-modal',
+        'confirm-clear-btn',
+        'toast-container'
+      ]) {
+        histElements.set(id, createMockElement(id.endsWith('-modal') ? 'dialog' : 'div'));
+      }
+      histElements.get('history-result-count').classList.add('is-hidden');
+      const histDoc = {
+        readyState: 'complete',
+        getElementById: (id) => histElements.get(id) || null,
+        createElement: (tag) => createMockElement(tag),
+        querySelectorAll: () => [],
+        _elements: histElements
+      };
+
+      const histApp = new PhishGuardApp({
+        detectionEngine: new DetectionEngine(),
+        historyManager,
+        document: histDoc,
+        toastDurationMs: 0
+      });
+      histApp.initialize();
+
+      const searchInput = histDoc._elements.get('history-search');
+      const resultCountEl = histDoc._elements.get('history-result-count');
+      searchInput.value = 'OTP';
+      searchInput.dispatchEvent({ type: 'input' });
+      assert.equal(resultCountEl.classList.contains('is-hidden'), false);
+      assert.match(resultCountEl.textContent, /Menampilkan \d+ dari 1 riwayat/);
+
+      searchInput.dispatchEvent({ type: 'keydown', key: 'Escape' });
+      assert.equal(searchInput.value, '');
+      assert.equal(resultCountEl.classList.contains('is-hidden'), true);
+
+      const confirmModal = histDoc._elements.get('confirm-clear-modal');
+      confirmModal.open = true;
+      confirmModal.dispatchEvent({ type: 'click', target: confirmModal });
+      assert.equal(confirmModal.open, false);
     });
   });
 });
