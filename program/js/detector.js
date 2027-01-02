@@ -1357,6 +1357,9 @@ class URLDetector extends BaseDetector {
       }
     }
 
+    const redactUrlCredentials = (raw) =>
+      String(raw || '').replace(/(https?:\/\/)([^/\s:@]+):([^/\s@]+)@/gi, '$1[TERSEMBUNYI]@');
+
     const indicators = [];
     for (const [flagId, entry] of groupedFlags.entries()) {
       const meta = URLDetector.#INDICATOR_META[flagId];
@@ -1369,7 +1372,7 @@ class URLDetector extends BaseDetector {
           weight: meta.weight,
           description: meta.description,
           reason: entry.reasons[0],
-          evidence: entry.urls.join(', '),
+          evidence: entry.urls.map(redactUrlCredentials).join(', '),
           recommendation: meta.recommendation
         })
       );
