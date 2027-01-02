@@ -619,13 +619,18 @@ class RiskCalculator {
       const cleanId = item.id.trim();
       if (RiskCalculator.#FORBIDDEN_KEYS.has(cleanId)) continue;
 
+      const cleanName = typeof item.name === 'string' && item.name.trim() ? item.name.trim() : cleanId;
       const baseWeight = this.getWeightFor({ ...item, id: cleanId });
       const existing = uniqueMap.get(cleanId);
-      if (!existing || baseWeight > existing.baseWeight) {
+      if (
+        !existing ||
+        baseWeight > existing.baseWeight ||
+        (baseWeight === existing.baseWeight && cleanName.localeCompare(existing.name) < 0)
+      ) {
         uniqueMap.set(cleanId, {
           ...item,
           id: cleanId,
-          name: typeof item.name === 'string' && item.name.trim() ? item.name.trim() : cleanId,
+          name: cleanName,
           baseWeight
         });
       }
