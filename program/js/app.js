@@ -3160,18 +3160,23 @@ class PhishGuardApp {
       container.removeChild(container.firstChild);
     }
 
+    const safeType =
+      type === 'success' || type === 'warning' || type === 'error' || type === 'info' ? type : 'info';
     const toast = this.#document.createElement('div');
-    toast.className = `toast toast--${type}`;
+    toast.className = `toast toast--${safeType}`;
     if (typeof toast.setAttribute === 'function') {
-      toast.setAttribute('role', 'status');
-      toast.setAttribute('data-toast-type', type);
+      toast.setAttribute('role', safeType === 'error' ? 'alert' : 'status');
+      toast.setAttribute('data-toast-type', safeType);
     }
     toast.textContent = typeof message === 'string' ? message : '';
     container.appendChild(toast);
 
     if (this.#toastDurationMs > 0 && typeof setTimeout === 'function') {
       const timer = setTimeout(() => {
-        if (typeof container.removeChild === 'function') {
+        if (
+          typeof container.removeChild === 'function' &&
+          (!toast.parentNode || toast.parentNode === container)
+        ) {
           try {
             container.removeChild(toast);
           } catch {
