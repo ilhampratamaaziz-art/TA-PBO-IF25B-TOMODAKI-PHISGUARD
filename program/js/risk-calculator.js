@@ -110,14 +110,18 @@ class ScanResult {
    * @returns {number}
    */
   static #sanitizeScore(value) {
-    if (value === null || value === undefined || value === '' || typeof value === 'boolean') {
+    if (typeof value !== 'number' && typeof value !== 'string') {
+      return 0;
+    }
+    if (typeof value === 'string' && !value.trim()) {
       return 0;
     }
     const numeric = Number(value);
     if (!Number.isFinite(numeric)) {
       return 0;
     }
-    return Math.min(100, Math.max(0, Math.round(numeric)));
+    const clamped = Math.min(100, Math.max(0, Math.round(numeric)));
+    return clamped === 0 ? 0 : clamped;
   }
 
   /**
@@ -507,10 +511,11 @@ class RiskCalculator {
    * @returns {{ level: string, label: string, key: string }}
    */
   classifyScore(score) {
-    const safeScore =
+    const rawSafe =
       typeof score === 'number' && Number.isFinite(score)
         ? Math.min(100, Math.max(0, Math.round(score)))
         : 0;
+    const safeScore = rawSafe === 0 ? 0 : rawSafe;
     const found = this.#categories.find((c) => safeScore >= c.min && safeScore <= c.max);
     return found
       ? { level: found.level, label: found.label, key: found.key }
