@@ -337,6 +337,15 @@ class PhishGuardApp {
       this.#syncHistoryViews();
       this.#updateSaveButtonUi();
       this.#renderLoadingState(false);
+      const resultSection = this.#getElement('result-section');
+      if (resultSection && typeof resultSection.setAttribute === 'function') {
+        const isResultVisible = Boolean(
+          resultSection.classList &&
+            typeof resultSection.classList.contains === 'function' &&
+            resultSection.classList.contains('is-visible')
+        );
+        resultSection.setAttribute('aria-hidden', isResultVisible ? 'false' : 'true');
+      }
     }
 
     this.#initialized = true;
@@ -1309,6 +1318,9 @@ class PhishGuardApp {
     const resultSection = this.#getElement('result-section');
     if (resultSection && resultSection.classList) {
       resultSection.classList.remove('is-visible');
+    }
+    if (resultSection && typeof resultSection.setAttribute === 'function') {
+      resultSection.setAttribute('aria-hidden', 'true');
     }
     this.#updateGaugeSvg(0, 'low');
     this.#updateSaveButtonUi();
@@ -2899,6 +2911,9 @@ class PhishGuardApp {
 
     if (resultSection.classList) {
       resultSection.classList.add('is-visible');
+    }
+    if (typeof resultSection.setAttribute === 'function') {
+      resultSection.setAttribute('aria-hidden', 'false');
     }
 
     const setText = (id, value) => {
