@@ -90,8 +90,9 @@ class DetectionEngine {
     Critical: 4
   });
   static #FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-  static #INVISIBLE_CHARS_REGEX = /[\u200B-\u200F\u202A-\u202E\u2060\uFEFF\u00AD]/g;
+  static #INVISIBLE_CHARS_REGEX = /[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u00AD]/g;
   static #CONTROL_CHARS_REGEX = /[\x00-\x1F\x7F]+/g;
+  static #NON_WHITESPACE_CONTROL_CHARS_REGEX = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]+/g;
 
   #detectors;
   #riskCalculator;
@@ -314,7 +315,10 @@ class DetectionEngine {
       };
     }
 
-    const cleaned = message.replace(DetectionEngine.#INVISIBLE_CHARS_REGEX, '').trim();
+    const cleaned = message
+      .replace(DetectionEngine.#INVISIBLE_CHARS_REGEX, '')
+      .replace(DetectionEngine.#NON_WHITESPACE_CONTROL_CHARS_REGEX, '')
+      .trim();
     if (!cleaned) {
       return {
         valid: false,
