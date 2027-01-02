@@ -2488,7 +2488,9 @@ class ScamDetector extends BaseDetector {
     for (const part of rawSentences) {
       if (
         mergedSentences.length > 0 &&
-        /\b(?:no|rek|rp|dr|pt|cv|a\.n)\.\s*$/i.test(mergedSentences[mergedSentences.length - 1])
+        /\b(?:no|rek|rp|dr|pt|cv|tbk|sdr|bpk|an|a\.n)\.\s*$/i.test(
+          mergedSentences[mergedSentences.length - 1]
+        )
       ) {
         mergedSentences[mergedSentences.length - 1] = `${mergedSentences[mergedSentences.length - 1]} ${part}`;
       } else {
