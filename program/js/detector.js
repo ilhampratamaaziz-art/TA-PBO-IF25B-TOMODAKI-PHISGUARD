@@ -230,6 +230,7 @@ class BaseDetector extends DetectionStrategy {
     }
     return text
       .replace(BaseDetector.#INVISIBLE_CHARS_REGEX, '')
+      .replace(BaseDetector.#NON_WHITESPACE_CONTROL_CHARS_REGEX, '')
       .replace(/\s+/g, ' ')
       .trim();
   }
