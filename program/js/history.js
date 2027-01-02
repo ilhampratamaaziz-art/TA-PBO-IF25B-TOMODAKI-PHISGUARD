@@ -841,9 +841,15 @@ class HistoryManager {
     } catch (err) {
       this.#cachedRawSnapshot = undefined;
       this.#cachedEntries = null;
+      const msg =
+        err instanceof Error
+          ? err.message
+          : typeof err === 'string'
+            ? err
+            : 'kesalahan baca penyimpanan';
       this.#lastError = {
         code: 'STORAGE_READ_FAILED',
-        message: `Gagal membaca riwayat dari localStorage: ${err instanceof Error ? err.message : String(err)}`
+        message: `Gagal membaca riwayat dari localStorage: ${msg}`
       };
       return [];
     }
@@ -1033,7 +1039,14 @@ class HistoryManager {
    * @returns {Error}
    */
   static #translateStorageError(err, actionLabel) {
-    const rawMsg = err instanceof Error ? err.message : String(err || '');
+    const rawMsg =
+      err instanceof Error
+        ? err.message
+        : typeof err === 'string'
+          ? err
+          : err && typeof err === 'object' && typeof err.message === 'string'
+            ? err.message
+            : '';
     const errName = err && typeof err === 'object' && typeof err.name === 'string' ? err.name : '';
     const errCode = err && typeof err === 'object' ? err.code : undefined;
 
