@@ -870,6 +870,7 @@ class PhishGuardApp {
    * @returns {boolean}
    */
   applySampleMessage(sampleKey) {
+    if (this.#scanning) return false;
     if (typeof sampleKey !== 'string') return false;
     const key = sampleKey.trim().toLowerCase();
     if (!key || PhishGuardApp.#FORBIDDEN_KEYS.has(key)) {
@@ -1818,6 +1819,7 @@ class PhishGuardApp {
 
     if (clearBtn && typeof clearBtn.addEventListener === 'function') {
       clearBtn.addEventListener('click', () => {
+        if (this.#scanning) return;
         if (messageInput) messageInput.value = '';
         this.#lastError = null;
         this.#updateCharacterCounter(0);
@@ -1849,6 +1851,7 @@ class PhishGuardApp {
 
     if (rescanBtn && typeof rescanBtn.addEventListener === 'function') {
       rescanBtn.addEventListener('click', () => {
+        if (this.#scanning) return;
         const rawText = messageInput && typeof messageInput.value === 'string' ? messageInput.value : '';
         const outcome = this.scan(rawText, { autoSave: false });
         if (
