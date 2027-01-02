@@ -77,7 +77,8 @@ class PhishGuardApp {
   static #FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
   static #USERINFO_URL_REGEX = /(https?:\/\/)([^/\s:@]+):([^/\s@]+)@/gi;
   static #SECRET_LEAK_REGEX =
-    /\b(otp|pin|password|kata\s+sandi|passcode|cvv|nik|token)\b(\s*(?::|=|\badalah\b|\byaitu\b)\s*)([^\s,;]+)/gi;
+    /\b(otp|kode\s+otp|kode\s+verifikasi|kode\s+autentikasi|kode\s+otentikasi|kode\s+akses|m-?pin|pin|password|kata\s+sandi|passcode|passphrase|cvv|cvc|nik|token|secret|api[_-]?key)\b(\s*(?::|=|\badalah\b|\byaitu\b)\s*)([^\s,;]+)/gi;
+  static #BEARER_TOKEN_REGEX = /\b(bearer)(\s+)([a-z0-9._~+/-]{8,}=*)/gi;
   static #bootstrappedDocs = new WeakMap();
 
   #detectionEngine;
@@ -1520,8 +1521,11 @@ class PhishGuardApp {
   static #redactUiText(text) {
     if (typeof text !== 'string' || !text) return '';
     return text
+      .replace(PhishGuardApp.#INVISIBLE_CHARS_REGEX, '')
+      .replace(PhishGuardApp.#CONTROL_CHARS_REGEX, ' ')
       .trim()
       .replace(PhishGuardApp.#USERINFO_URL_REGEX, '$1[TERSEMBUNYI]@')
+      .replace(PhishGuardApp.#BEARER_TOKEN_REGEX, '$1$2[TERSEMBUNYI]')
       .replace(PhishGuardApp.#SECRET_LEAK_REGEX, '$1$2[TERSEMBUNYI]');
   }
 
