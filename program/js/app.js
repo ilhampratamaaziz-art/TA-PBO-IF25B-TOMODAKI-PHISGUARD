@@ -1750,10 +1750,12 @@ class PhishGuardApp {
       messageInput.addEventListener('keydown', (event) => {
         if (
           !event ||
+          this.#scanning ||
           this.#isComposing ||
           event.isComposing ||
           event.keyCode === 229 ||
           event.repeat ||
+          event.altKey ||
           event.key !== 'Enter' ||
           (!event.ctrlKey && !event.metaKey)
         ) {
