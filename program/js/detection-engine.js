@@ -800,11 +800,24 @@ class DetectionEngine {
     for (const item of urls) {
       const key = item.raw.toLowerCase();
       if (!seen.has(key)) {
-        seen.set(key, item);
+        seen.set(key, {
+          ...item,
+          flags: Array.isArray(item.flags) ? item.flags.map((f) => ({ ...f })) : []
+        });
       } else {
         const existing = seen.get(key);
-        if ((item.flags?.length || 0) > (existing.flags?.length || 0)) {
-          seen.set(key, item);
+        const flagMap = new Map();
+        for (const f of existing.flags || []) {
+          const fKey = f.id || f.label || JSON.stringify(f);
+          if (!flagMap.has(fKey)) flagMap.set(fKey, { ...f });
+        }
+        for (const f of item.flags || []) {
+          const fKey = f.id || f.label || JSON.stringify(f);
+          if (!flagMap.has(fKey)) flagMap.set(fKey, { ...f });
+        }
+        existing.flags = Array.from(flagMap.values());
+        if (!existing.note && item.note) {
+          existing.note = item.note;
         }
       }
     }
