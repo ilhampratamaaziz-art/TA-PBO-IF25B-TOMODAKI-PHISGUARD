@@ -611,11 +611,18 @@ class HistoryManager {
 
       let hostname =
         typeof entry.hostname === 'string'
-          ? entry.hostname.replace(/[\x00-\x1F\x7F]+/g, '').trim().toLowerCase()
+          ? entry.hostname
+              .replace(HistoryManager.#INVISIBLE_OR_CONTROL_REGEX, '')
+              .trim()
+              .toLowerCase()
           : '';
+      if (hostname.includes('://')) {
+        hostname = hostname.slice(hostname.indexOf('://') + 3);
+      }
       if (hostname.includes('@')) {
         hostname = hostname.slice(hostname.lastIndexOf('@') + 1);
       }
+      hostname = hostname.split(/[/?#]/)[0];
       let protocol =
         typeof entry.protocol === 'string'
           ? entry.protocol.replace(/[^a-z0-9+.-]/gi, '').trim().toLowerCase() || 'unknown'
