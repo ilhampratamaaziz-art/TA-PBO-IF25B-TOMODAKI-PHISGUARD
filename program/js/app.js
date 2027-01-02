@@ -1909,14 +1909,16 @@ class PhishGuardApp {
       searchInput.setAttribute('aria-controls', 'history-tbody');
     }
     if (searchInput && typeof searchInput.addEventListener === 'function') {
-      searchInput.addEventListener('input', () => {
+      const handleSearchInput = () => {
         const nextQuery = typeof searchInput.value === 'string' ? searchInput.value : '';
         if (nextQuery === this.#historyQuery) {
           return;
         }
         this.#historyQuery = nextQuery;
         this.#syncHistoryViews();
-      });
+      };
+      searchInput.addEventListener('input', handleSearchInput);
+      searchInput.addEventListener('search', handleSearchInput);
     }
 
     if (typeof this.#document.querySelectorAll === 'function') {
