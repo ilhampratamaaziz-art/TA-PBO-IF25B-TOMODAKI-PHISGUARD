@@ -911,8 +911,12 @@ class PhishGuardApp {
         messageInput.focus();
       }
     }
+    const isOverLimit = sampleText.length > this.#maxLength;
     this.#updateCharacterCounter(sampleText.length);
-    this.#clearValidationAlert();
+    this.#clearValidationAlert({ resetInvalid: !isOverLimit });
+    if (isOverLimit) {
+      this.#setMessageInputInvalid(true);
+    }
     this.#clearActiveResultForFailure();
     this.#showToast('Contoh pesan dimuat. Klik "Analisis Pesan" untuk memindai.', 'info');
     return true;
