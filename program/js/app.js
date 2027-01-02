@@ -2370,6 +2370,7 @@ class PhishGuardApp {
     );
     const activeClass = prefersIsActive ? 'is-active' : 'active';
 
+    const messageBox = this.#getElement('demo-message-box');
     for (const tab of tabs) {
       const tabKey =
         (typeof tab.getAttribute === 'function'
@@ -2390,6 +2391,16 @@ class PhishGuardApp {
       if (typeof tab.setAttribute === 'function') {
         tab.setAttribute('aria-selected', isSelected ? 'true' : 'false');
         tab.setAttribute('tabindex', isSelected ? '0' : '-1');
+      }
+
+      if (isSelected && messageBox && typeof messageBox.setAttribute === 'function') {
+        const tabId =
+          (typeof tab.getAttribute === 'function' ? tab.getAttribute('id') : '') ||
+          tab.id ||
+          '';
+        if (tabId) {
+          messageBox.setAttribute('aria-labelledby', tabId);
+        }
       }
     }
   }
