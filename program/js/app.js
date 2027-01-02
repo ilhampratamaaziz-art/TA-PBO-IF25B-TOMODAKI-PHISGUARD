@@ -1489,8 +1489,11 @@ class PhishGuardApp {
       ? plain.scoreBreakdown
           .filter((b) => b && typeof b === 'object' && !Array.isArray(b))
           .map((b) => ({
-            id: typeof b.id === 'string' ? b.id : '',
-            label: typeof b.label === 'string' ? b.label : '',
+            id:
+              typeof b.id === 'string' && !PhishGuardApp.#FORBIDDEN_KEYS.has(b.id.trim())
+                ? b.id.replace(PhishGuardApp.#CONTROL_CHARS_REGEX, '').trim()
+                : '',
+            label: typeof b.label === 'string' ? PhishGuardApp.#redactUiText(b.label) : '',
             baseWeight:
               typeof b.baseWeight === 'number' && Number.isFinite(b.baseWeight)
                 ? Math.round(b.baseWeight)
@@ -1499,7 +1502,7 @@ class PhishGuardApp {
               typeof b.appliedWeight === 'number' && Number.isFinite(b.appliedWeight)
                 ? Math.round(b.appliedWeight)
                 : 0,
-            note: typeof b.note === 'string' ? b.note : ''
+            note: typeof b.note === 'string' ? PhishGuardApp.#redactUiText(b.note) : ''
           }))
       : [];
 
