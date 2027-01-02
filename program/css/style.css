@@ -452,3 +452,71 @@ select {
   opacity: 0.72;
   pointer-events: none;
 }
+
+/* ==========================================================================
+   Risk Badges (Shared Across Dashboard, Scanner, History)
+   Note: Includes subtle non-color symbols via ::before for accessibility.
+   ========================================================================== */
+.risk-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-surface-muted);
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.risk-badge::before {
+  font-size: 0.72rem;
+  line-height: 1;
+}
+
+.risk-badge--low {
+  background-color: var(--risk-low-bg);
+  color: var(--risk-low-text);
+  border-color: var(--risk-low-border);
+}
+
+.risk-badge--low::before {
+  content: '✓';
+}
+
+.risk-badge--medium {
+  background-color: var(--risk-medium-bg);
+  color: var(--risk-medium-text);
+  border-color: var(--risk-medium-border);
+}
+
+.risk-badge--medium::before {
+  content: '!';
+}
+
+.risk-badge--high {
+  background-color: var(--risk-high-bg);
+  color: var(--risk-high-text);
+  border-color: var(--risk-high-border);
+}
+
+.risk-badge--high::before {
+  content: '▲';
+}
+
+.risk-badge--critical,
+.risk-badge--error {
+  background-color: var(--risk-critical-bg);
+  color: var(--risk-critical-text);
+  border-color: var(--risk-critical-border);
+}
+
+.risk-badge--critical::before,
+.risk-badge--error::before {
+  content: '✕';
+}
