@@ -1040,14 +1040,7 @@ class PhishGuardApp {
       if (searchInput) {
         searchInput.value = '';
       }
-      if (this.#document && typeof this.#document.querySelectorAll === 'function') {
-        const filterButtons = this.#document.querySelectorAll('.filter-btn[data-filter]');
-        for (const btn of filterButtons) {
-          if (!btn || !btn.classList) continue;
-          const val = btn.getAttribute ? btn.getAttribute('data-filter') : '';
-          btn.classList.toggle('active', val === 'all');
-        }
-      }
+      this.#syncHistoryFilterButtons();
       this.#updateSaveButtonUi();
       this.#syncHistoryViews();
       this.#showToast('Seluruh riwayat pemindaian berhasil dihapus.', 'info');
@@ -1181,14 +1174,7 @@ class PhishGuardApp {
       searchInput.value = '';
     }
 
-    if (this.#document && typeof this.#document.querySelectorAll === 'function') {
-      const filterButtons = this.#document.querySelectorAll('.filter-btn[data-filter]');
-      for (const btn of filterButtons) {
-        if (!btn || !btn.classList) continue;
-        const val = btn.getAttribute ? btn.getAttribute('data-filter') : '';
-        btn.classList.toggle('active', val === 'all');
-      }
-    }
+    this.#syncHistoryFilterButtons();
 
     this.#syncHistoryViews();
   }
@@ -1932,24 +1918,21 @@ class PhishGuardApp {
     if (typeof this.#document.querySelectorAll === 'function') {
       const filterButtons = this.#document.querySelectorAll('.filter-btn[data-filter]');
       for (const btn of filterButtons) {
-        if (btn && typeof btn.setAttribute === 'function') {
+        if (!btn) continue;
+        const filterValue =
+          typeof btn.getAttribute === 'function' ? btn.getAttribute('data-filter') || 'all' : 'all';
+        if (typeof btn.setAttribute === 'function') {
           btn.setAttribute('aria-controls', 'history-tbody');
+          btn.setAttribute('aria-pressed', filterValue === this.#historyFilter ? 'true' : 'false');
         }
-        if (btn && typeof btn.addEventListener === 'function') {
+        if (typeof btn.addEventListener === 'function') {
           btn.addEventListener('click', () => {
             const nextFilter = btn.getAttribute ? btn.getAttribute('data-filter') || 'all' : 'all';
             if (nextFilter === this.#historyFilter) {
               return;
             }
             this.#historyFilter = nextFilter;
-            for (const other of filterButtons) {
-              if (other && other.classList) {
-                other.classList.remove('active');
-              }
-            }
-            if (btn.classList) {
-              btn.classList.add('active');
-            }
+            this.#syncHistoryFilterButtons();
             this.#syncHistoryViews();
           });
         }
@@ -3137,6 +3120,25 @@ class PhishGuardApp {
       }, this.#toastDurationMs);
       if (timer && typeof timer.unref === 'function') {
         timer.unref();
+      }
+    }
+  }
+
+  #syncHistoryFilterButtons() {
+    if (!this.#document || typeof this.#document.querySelectorAll !== 'function') {
+      return;
+    }
+    const activeFilter = this.#historyFilter || 'all';
+    const filterButtons = this.#document.querySelectorAll('.filter-btn[data-filter]');
+    for (const btn of filterButtons) {
+      if (!btn) continue;
+      const val = typeof btn.getAttribute === 'function' ? btn.getAttribute('data-filter') || 'all' : '';
+      const isActive = val === activeFilter;
+      if (btn.classList) {
+        btn.classList.toggle('active', isActive);
+      }
+      if (typeof btn.setAttribute === 'function') {
+        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
       }
     }
   }
