@@ -1646,7 +1646,12 @@ class URLDetector extends BaseDetector {
     for (const [paramKey, paramValue] of parsed.searchParams.entries()) {
       const normalizedKey = paramKey.toLowerCase();
       if (!URLDetector.#REDIRECT_PARAM_KEYS.has(normalizedKey)) continue;
-      const decodedVal = String(paramValue || '').trim().toLowerCase();
+      let decodedVal = String(paramValue || '').trim().toLowerCase();
+      try {
+        decodedVal = decodeURIComponent(decodedVal).trim().toLowerCase();
+      } catch {
+        // Biarkan nilai mentah jika encoding tidak valid
+      }
       if (/^(?:https?:)?\/\/|^www\./i.test(decodedVal)) {
         reasons.push(`memuat parameter redirect "${paramKey}" yang mengarah ke URL eksternal`);
         break;
