@@ -904,7 +904,10 @@ class DetectionEngine {
     const recommendations = [];
 
     for (const indicator of sortedIndicators) {
-      const rec = typeof indicator.recommendation === 'string' ? indicator.recommendation.trim() : '';
+      const rec =
+        typeof indicator.recommendation === 'string'
+          ? indicator.recommendation.replace(/\s+/g, ' ').trim()
+          : '';
       if (!rec) continue;
       const key = rec.toLowerCase();
       if (!seen.has(key)) {
