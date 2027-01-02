@@ -910,27 +910,54 @@ class URLDetector extends BaseDetector {
       options
     );
 
-    const shorteners =
-      options && options.shortenerDomains
-        ? Array.from(options.shortenerDomains, (d) => String(d).trim().toLowerCase()).filter(Boolean)
-        : URLDetector.DEFAULT_SHORTENER_DOMAINS;
+    let shorteners = URLDetector.DEFAULT_SHORTENER_DOMAINS;
+    if (options && options.shortenerDomains !== undefined) {
+      if (
+        !options.shortenerDomains ||
+        typeof options.shortenerDomains[Symbol.iterator] !== 'function' ||
+        typeof options.shortenerDomains === 'string'
+      ) {
+        throw new TypeError('shortenerDomains harus berupa iterable daftar domain.');
+      }
+      shorteners = Array.from(options.shortenerDomains, (d) => String(d).trim().toLowerCase()).filter(
+        Boolean
+      );
+    }
     this.#shortenerDomains = new Set(shorteners);
 
-    const tlds =
-      options && options.suspiciousTlds
-        ? Array.from(options.suspiciousTlds, (t) => String(t).trim().toLowerCase().replace(/^\./, '')).filter(Boolean)
-        : URLDetector.DEFAULT_SUSPICIOUS_TLDS;
+    let tlds = URLDetector.DEFAULT_SUSPICIOUS_TLDS;
+    if (options && options.suspiciousTlds !== undefined) {
+      if (
+        !options.suspiciousTlds ||
+        typeof options.suspiciousTlds[Symbol.iterator] !== 'function' ||
+        typeof options.suspiciousTlds === 'string'
+      ) {
+        throw new TypeError('suspiciousTlds harus berupa iterable daftar ekstensi domain.');
+      }
+      tlds = Array.from(options.suspiciousTlds, (t) =>
+        String(t).trim().toLowerCase().replace(/^\./, '')
+      ).filter(Boolean);
+    }
     this.#suspiciousTlds = new Set(tlds);
 
     if (options && options.brandRules !== undefined) {
       if (!Array.isArray(options.brandRules)) {
         throw new TypeError('brandRules harus berupa array konfigurasi brand.');
       }
-      this.#brandRules = options.brandRules.map((rule) => ({
-        brand: String(rule.brand || '').trim(),
-        tokens: Array.isArray(rule.tokens) ? rule.tokens.map((t) => String(t).toLowerCase()) : [],
-        official: Array.isArray(rule.official) ? rule.official.map((d) => String(d).toLowerCase()) : []
-      }));
+      this.#brandRules = options.brandRules.map((rule) => {
+        if (!rule || typeof rule !== 'object' || Array.isArray(rule)) {
+          throw new TypeError('Setiap entri pada brandRules harus berupa objek konfigurasi.');
+        }
+        return {
+          brand: String(rule.brand || '').trim(),
+          tokens: Array.isArray(rule.tokens)
+            ? rule.tokens.map((t) => String(t).trim().toLowerCase()).filter(Boolean)
+            : [],
+          official: Array.isArray(rule.official)
+            ? rule.official.map((d) => String(d).trim().toLowerCase()).filter(Boolean)
+            : []
+        };
+      });
     } else {
       this.#brandRules = URLDetector.DEFAULT_BRAND_RULES.map((rule) => ({
         brand: rule.brand,
