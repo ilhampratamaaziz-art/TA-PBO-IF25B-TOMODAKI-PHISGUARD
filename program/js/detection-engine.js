@@ -437,6 +437,7 @@ class DetectionEngine {
    * @returns {Object}
    */
   #runPipeline(normalizedMessage, { failFastOnDetectorError }) {
+    this.#lastErrors = [];
     const rawIndicators = [];
     const collectedUrls = [];
     const errors = [];
