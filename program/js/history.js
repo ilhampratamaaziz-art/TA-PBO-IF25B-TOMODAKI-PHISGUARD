@@ -17,6 +17,8 @@
 class HistoryManager {
   static DEFAULT_STORAGE_KEY = 'phishguard_scan_history_v1';
   static DEFAULT_MAX_ITEMS = 100;
+  static #INVISIBLE_OR_CONTROL_REGEX =
+    /[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u00AD\x00-\x08\x0B\x0C\x0E-\x1F\x7F]+/g;
   static #FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
   static #VALID_CATEGORY_KEY_PATTERN = /^[a-z0-9-]+$/;
   static #EXPLICIT_SECRET_ASSIGNMENT_REGEX =
@@ -742,9 +744,18 @@ class HistoryManager {
   static #redactSensitiveText(text, rawOriginalMessage) {
     if (typeof text !== 'string' || !text) return '';
 
-    let safe = text;
-    if (rawOriginalMessage && rawOriginalMessage.length >= 6 && safe.includes(rawOriginalMessage)) {
-      safe = safe.split(rawOriginalMessage).join('[PESAN DISENSOR]');
+    let safe = text.replace(HistoryManager.#INVISIBLE_OR_CONTROL_REGEX, '');
+    if (rawOriginalMessage) {
+      const cleanOriginal = rawOriginalMessage
+        .replace(HistoryManager.#INVISIBLE_OR_CONTROL_REGEX, '')
+        .trim();
+      if (cleanOriginal.length >= 6 && safe.includes(cleanOriginal)) {
+        safe = safe.split(cleanOriginal).join('[PESAN DISENSOR]');
+      }
+      const collapsedOriginal = cleanOriginal.replace(/\s+/g, ' ');
+      if (collapsedOriginal.length >= 6 && safe.includes(collapsedOriginal)) {
+        safe = safe.split(collapsedOriginal).join('[PESAN DISENSOR]');
+      }
     }
 
     safe = safe.replace(HistoryManager.#USERINFO_URL_REGEX, '$1[TERSEMBUNYI]@');
