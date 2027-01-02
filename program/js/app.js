@@ -840,7 +840,13 @@ class PhishGuardApp {
 
     try {
       const clipText = await clipboard.readText();
-      if (typeof clipText !== 'string' || !clipText.replace(PhishGuardApp.#INVISIBLE_CHARS_REGEX, '').trim()) {
+      if (
+        typeof clipText !== 'string' ||
+        !clipText
+          .replace(PhishGuardApp.#INVISIBLE_CHARS_REGEX, '')
+          .replace(PhishGuardApp.#CONTROL_CHARS_REGEX, '')
+          .trim()
+      ) {
         const emptyErr = {
           code: 'CLIPBOARD_EMPTY',
           message: 'Clipboard kosong atau tidak berisi teks yang dapat ditempel.'
@@ -854,8 +860,12 @@ class PhishGuardApp {
       if (messageInput) {
         messageInput.value = clipText;
       }
+      const isOverLimit = clipText.length > this.#maxLength;
       this.#updateCharacterCounter(clipText.length);
-      this.#clearValidationAlert();
+      this.#clearValidationAlert({ resetInvalid: !isOverLimit });
+      if (isOverLimit) {
+        this.#setMessageInputInvalid(true);
+      }
       this.#clearActiveResultForFailure();
       focusMessageInput();
       this.#showToast('Teks dari clipboard berhasil ditempel.', 'success');
