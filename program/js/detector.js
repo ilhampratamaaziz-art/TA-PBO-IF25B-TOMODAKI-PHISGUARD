@@ -1544,6 +1544,7 @@ class URLDetector extends BaseDetector {
         const variantTokens = variantHost.split(/[.-]/).filter((t) => t.length >= 3);
 
         for (const brandToken of entry.tokens) {
+          if (!brandToken || brandToken.length < 2) continue;
           // 1. Token brand muncul utuh pada domain tidak resmi
           //    (contoh: g00gle-login.example, paypa1-security.example, microsoft-security-check.example)
           if (variantTokens.includes(brandToken)) {
