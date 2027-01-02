@@ -2226,10 +2226,14 @@ class PhishGuardApp {
    * @returns {Object}
    */
   #normalizeDemoSnapshot(rawResult) {
-    const numericScore = Number(rawResult.score);
-    const score = Number.isFinite(numericScore)
+    const numericScore =
+      typeof rawResult.score === 'number' || typeof rawResult.score === 'string'
+        ? Number(rawResult.score)
+        : NaN;
+    const clampedScore = Number.isFinite(numericScore)
       ? Math.max(0, Math.min(100, Math.round(numericScore)))
       : 0;
+    const score = clampedScore === 0 ? 0 : clampedScore;
 
     const derivedKey =
       score >= 80
