@@ -1095,7 +1095,13 @@ class HistoryManager {
       const matchedUrl = entry.urls.some(
         (u) =>
           (typeof u.hostname === 'string' && u.hostname.toLowerCase().includes(needle)) ||
-          (typeof u.note === 'string' && u.note.toLowerCase().includes(needle))
+          (typeof u.note === 'string' && u.note.toLowerCase().includes(needle)) ||
+          (Array.isArray(u.flags) &&
+            u.flags.some(
+              (f) =>
+                (typeof f.label === 'string' && f.label.toLowerCase().includes(needle)) ||
+                (typeof f.id === 'string' && f.id.toLowerCase().includes(needle))
+            ))
       );
       if (matchedUrl) return true;
     }
