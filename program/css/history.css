@@ -212,3 +212,286 @@
   border-color: var(--color-blue);
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
 }
+
+/* ==========================================================================
+   History Table
+   ========================================================================== */
+.history-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.history-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 680px;
+}
+
+.history-table th,
+.history-table td {
+  padding: 14px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+
+.history-table th {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-secondary);
+  background-color: var(--color-surface-muted);
+}
+
+.history-table tbody tr {
+  transition: background-color var(--dur-fast) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .history-table tbody tr:hover {
+    background-color: var(--color-bg);
+  }
+}
+
+.history-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.col-no {
+  width: 56px;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.history-summary-title {
+  font-weight: 600;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: var(--color-primary);
+  margin-bottom: 3px;
+}
+
+.history-summary-meta {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+}
+
+.history-score {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.history-score--low {
+  color: var(--risk-low-text);
+}
+
+.history-score--medium {
+  color: var(--risk-medium-text);
+}
+
+.history-score--high {
+  color: var(--risk-high-text);
+}
+
+.history-score--critical {
+  color: var(--risk-critical-text);
+}
+
+.history-actions-cell {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.history-actions-cell .btn + .btn {
+  margin-left: 8px;
+}
+
+/* ==========================================================================
+   Empty State
+   ========================================================================== */
+.history-empty {
+  padding: 52px 24px;
+  text-align: center;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.history-empty-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 16px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background-color: var(--color-blue-soft);
+  border: 1px solid var(--color-border-blue);
+  color: var(--color-blue);
+}
+
+.history-empty h2 {
+  font-family: var(--font-display);
+  font-size: 1.18rem;
+  color: var(--color-primary);
+  margin: 0 0 8px;
+}
+
+.history-empty p {
+  max-width: 50ch;
+  margin: 0 auto 20px;
+  color: var(--color-text-secondary);
+  font-size: 0.92rem;
+}
+
+/* ==========================================================================
+   Accessible Dialog Modals
+   ========================================================================== */
+.pg-modal {
+  width: min(640px, calc(100vw - 24px));
+  max-width: 100%;
+  padding: 0;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-lg);
+}
+
+.pg-modal:not([open]):not(.is-open) {
+  display: none;
+}
+
+.pg-modal[open],
+.pg-modal.is-open {
+  animation: fadeUp var(--dur-base) var(--ease-out) both;
+}
+
+.pg-modal.is-open {
+  display: block;
+}
+
+.pg-modal--sm {
+  width: min(440px, calc(100vw - 24px));
+}
+
+.pg-modal::backdrop {
+  background-color: rgba(23, 43, 77, 0.45);
+  backdrop-filter: blur(3px);
+}
+
+.modal-header,
+.modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 22px;
+}
+
+.modal-header {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.modal-header h2 {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  color: var(--color-primary);
+  margin: 0;
+}
+
+.modal-footer {
+  justify-content: flex-end;
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-surface-muted);
+}
+
+.modal-close {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .modal-close:hover {
+    background-color: var(--color-surface-hover);
+    color: var(--color-primary);
+  }
+}
+
+.modal-body {
+  padding: 20px 22px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.modal-body h3 {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  margin: 18px 0 10px;
+}
+
+.modal-confirm-text {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.detail-modal-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.detail-modal-meta p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+}
+
+.detail-indicator-list,
+.detail-url-list,
+.detail-recommendation-list {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.detail-indicator-list li::marker,
+.detail-url-list li::marker,
+.detail-recommendation-list li::marker {
+  color: var(--color-teal);
+}
+
+.detail-url-list {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+}
