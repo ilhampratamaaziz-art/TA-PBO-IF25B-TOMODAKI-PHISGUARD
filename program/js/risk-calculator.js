@@ -550,19 +550,20 @@ class RiskCalculator {
    * @returns {number}
    */
   getWeightFor(indicator) {
-    if (
-      indicator &&
-      typeof indicator === 'object' &&
-      !Array.isArray(indicator) &&
-      typeof indicator.id === 'string' &&
-      Object.prototype.hasOwnProperty.call(this.#weights, indicator.id)
-    ) {
-      return this.#weights[indicator.id];
-    }
-
-    const rawWeight = indicator && typeof indicator === 'object' ? indicator.weight : undefined;
-    if (typeof rawWeight === 'number' && Number.isFinite(rawWeight)) {
-      return Math.min(100, Math.max(0, Math.round(rawWeight)));
+    if (indicator && typeof indicator === 'object' && !Array.isArray(indicator)) {
+      const cleanId = typeof indicator.id === 'string' ? indicator.id.trim() : '';
+      if (
+        cleanId &&
+        !RiskCalculator.#FORBIDDEN_KEYS.has(cleanId) &&
+        Object.prototype.hasOwnProperty.call(this.#weights, cleanId)
+      ) {
+        return this.#weights[cleanId];
+      }
+      const rawWeight = indicator.weight;
+      if (typeof rawWeight === 'number' && Number.isFinite(rawWeight)) {
+        const clamped = Math.min(100, Math.max(0, Math.round(rawWeight)));
+        return clamped === 0 ? 0 : clamped;
+      }
     }
     return 10;
   }
