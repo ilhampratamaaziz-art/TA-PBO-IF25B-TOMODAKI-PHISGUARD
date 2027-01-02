@@ -440,7 +440,7 @@ class OTPDetector extends BaseDetector {
     /\b(kirim(kan|lah)?|balas|sebutkan|berikan|kasih|infokan|informasikan|masukkan|input(kan)?|isi(kan)?|ketik(kan)?|konfirmasikan|konfirmasi\s+(?:akun|data|kode|otp|pin|identitas|ulang|segera|sekarang)|(?:mem)?verifikasi(?:kan)?\s+(?:akun|data|kode|otp|pin|identitas|kartu|rekening|transaksi|ulang|segera|sekarang|di|pada|melalui|via)|teruskan|forward(kan)?|bacakan|bagikan|screenshot|ss|share|send|reply|enter|provide|submit|butuh|minta|tolong|harap|mohon|silakan|segera|lampirkan|unggah|upload|lengkapi|login\s+ulang|masuk\s+ulang|pulihkan|amankan)\b/i;
 
   static #QUESTION_PRETEXT_REGEX =
-    /\b(berapa|apa\s+(?:isi\s+)?(?:kode|otp|pin|password|kata\s+sandi|cvv|nomor|nik)|boleh\s+minta|minta\s+tolong|salah\s+kirim|nyasar|terkirim\s+ke\s+(nomor|hp|wa)|masuk\s+ke\s+(sms|hp|wa))\b/i;
+    /\b(berapa\s+(?:angka|nomor|kode|otp|pin|isi|digitnya)|apa\s+(?:isi\s+)?(?:kode|otp|pin|password|kata\s+sandi|cvv|nomor|nik)|boleh\s+minta|minta\s+tolong|salah\s+kirim|nyasar|terkirim\s+ke\s+(nomor|hp|wa)|masuk\s+ke\s+(sms|hp|wa))\b/i;
 
   static #SOCIAL_URGENCY_REGEX =
     /\b(segera|sekarang(\s+juga)?|cepat|darurat|penting(\s+sekali)?|batas\s+waktu|1\s*x\s*24\s*jam|24\s*jam|diblokir|terblokir|disuspend|ditangguhkan|dibekukan|hangus|salah\s+kirim|nyasar|ambil\s+alih|diambil\s+alih|peretasan|aktivitas\s+mencurigakan|petugas|admin|cs\s+resmi)\b/i;
