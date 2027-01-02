@@ -2348,6 +2348,9 @@ class PhishGuardApp {
     if (!ok || !snapshot) {
       if (scoreEl) {
         scoreEl.textContent = '--';
+        if (typeof scoreEl.setAttribute === 'function') {
+          scoreEl.setAttribute('aria-label', 'Skor risiko tidak tersedia');
+        }
       }
       if (captionEl) {
         captionEl.textContent = errorMessage || 'Analisis simulasi tidak tersedia.';
@@ -2362,6 +2365,9 @@ class PhishGuardApp {
 
     if (scoreEl) {
       scoreEl.textContent = String(snapshot.score);
+      if (typeof scoreEl.setAttribute === 'function') {
+        scoreEl.setAttribute('aria-label', `Skor risiko ${snapshot.score} dari 100`);
+      }
     }
 
     if (captionEl) {
