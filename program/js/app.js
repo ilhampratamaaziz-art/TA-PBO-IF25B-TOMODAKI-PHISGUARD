@@ -1035,7 +1035,7 @@ class PhishGuardApp {
 
       this.#lastError = null;
       this.#lastResultSaved = false;
-      this.#activeDetailId = null;
+      this.#clearActiveDetailMetadata();
       this.#lastModalTrigger = null;
       this.#historyFilter = 'all';
       this.#historyQuery = '';
@@ -1145,7 +1145,7 @@ class PhishGuardApp {
       }
 
       if (this.#activeDetailId === cleanId) {
-        this.#activeDetailId = null;
+        this.#clearActiveDetailMetadata();
         this.#lastModalTrigger = null;
         this.#closeDialog(this.#getElement('detail-modal'));
       }
@@ -1948,7 +1948,7 @@ class PhishGuardApp {
           closeBtn.addEventListener('click', () => {
             const modalId = closeBtn.getAttribute ? closeBtn.getAttribute('data-close-modal') : '';
             if (modalId === 'detail-modal') {
-              this.#activeDetailId = null;
+              this.#clearActiveDetailMetadata();
             }
             this.#closeDialog(this.#getElement(modalId));
           });
@@ -2029,7 +2029,7 @@ class PhishGuardApp {
     const detailModal = this.#getElement('detail-modal');
     if (detailModal && typeof detailModal.addEventListener === 'function') {
       detailModal.addEventListener('close', () => {
-        this.#activeDetailId = null;
+        this.#clearActiveDetailMetadata();
         if (detailModal.classList) {
           detailModal.classList.remove('is-open');
         }
@@ -2734,11 +2734,26 @@ class PhishGuardApp {
     }
   }
 
+  #clearActiveDetailMetadata() {
+    this.#activeDetailId = null;
+    const deleteBtn = this.#getElement('detail-delete-btn');
+    if (deleteBtn) {
+      if (typeof deleteBtn.removeAttribute === 'function') {
+        deleteBtn.removeAttribute('data-history-id');
+      } else if (typeof deleteBtn.setAttribute === 'function') {
+        deleteBtn.setAttribute('data-history-id', '');
+      }
+    }
+  }
+
   #renderDetailModal(record) {
     const bodyEl = this.#getElement('detail-modal-body');
     const deleteBtn = this.#getElement('detail-delete-btn');
-    if (deleteBtn && typeof deleteBtn.setAttribute === 'function') {
-      deleteBtn.setAttribute('data-history-id', record.id);
+    if (deleteBtn) {
+      deleteBtn.disabled = !this.#historyManager;
+      if (typeof deleteBtn.setAttribute === 'function') {
+        deleteBtn.setAttribute('data-history-id', record.id);
+      }
     }
 
     if (!bodyEl || !this.#document || typeof this.#document.createElement !== 'function') {
@@ -3227,7 +3242,7 @@ class PhishGuardApp {
     const resetFiltersBtn = this.#getElement('reset-history-filters-btn');
 
     if (clearAllBtn) {
-      clearAllBtn.disabled = stats.totalScans === 0;
+      clearAllBtn.disabled = !this.#historyManager || stats.totalScans === 0;
     }
 
     // Deteksi kendala pembacaan localStorage (mis. storage unavailable atau JSON rusak) secara aman
