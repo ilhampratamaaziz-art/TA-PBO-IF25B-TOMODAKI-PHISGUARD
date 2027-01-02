@@ -283,7 +283,12 @@ class BaseDetector extends DetectionStrategy {
       return false;
     }
 
-    const normalized = sentence.replace(BaseDetector.#INVISIBLE_CHARS_REGEX, '').toLowerCase();
+    const normalized = sentence
+      .replace(BaseDetector.#INVISIBLE_CHARS_REGEX, '')
+      .replace(BaseDetector.#NON_WHITESPACE_CONTROL_CHARS_REGEX, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
     const isPreventive = BaseDetector.#PREVENTIVE_CONTEXT_PATTERNS.some((regex) =>
       regex.test(normalized)
     );
