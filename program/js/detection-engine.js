@@ -848,7 +848,12 @@ class DetectionEngine {
 
       const candidateWins =
         candidate.weight > existing.weight ||
-        (candidate.weight === existing.weight && candidateRank > existingRank);
+        (candidate.weight === existing.weight &&
+          (candidateRank > existingRank ||
+            (candidateRank === existingRank &&
+              (candidate.name.localeCompare(existing.name) < 0 ||
+                (candidate.name === existing.name &&
+                  candidate.reason.localeCompare(existing.reason) < 0)))));
 
       const winner = candidateWins ? { ...candidate } : { ...existing };
       const other = candidateWins ? existing : candidate;
