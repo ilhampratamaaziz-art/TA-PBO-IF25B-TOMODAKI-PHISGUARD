@@ -3440,10 +3440,16 @@ class PhishGuardApp {
       const tdNo = this.#document.createElement('td');
       tdNo.className = 'col-no';
       tdNo.textContent = String(index + 1);
+      if (typeof tdNo.setAttribute === 'function') {
+        tdNo.setAttribute('data-label', 'No.');
+      }
       tr.appendChild(tdNo);
 
       // Kolom 2: Ringkasan analisis & kategori indikator aman (tanpa pesan asli)
       const tdSummary = this.#document.createElement('td');
+      if (typeof tdSummary.setAttribute === 'function') {
+        tdSummary.setAttribute('data-label', 'Ringkasan');
+      }
       const summaryTitle = this.#document.createElement('div');
       summaryTitle.className = 'history-summary-title';
       summaryTitle.textContent =
@@ -3462,11 +3468,18 @@ class PhishGuardApp {
 
       // Kolom 3: Skor risiko
       const tdScore = this.#document.createElement('td');
+      tdScore.className = `history-score history-score--${categoryKey}`;
       tdScore.textContent = `${scoreVal} / 100`;
+      if (typeof tdScore.setAttribute === 'function') {
+        tdScore.setAttribute('data-label', 'Skor Risiko');
+      }
       tr.appendChild(tdScore);
 
       // Kolom 4: Kategori & level risiko
       const tdCat = this.#document.createElement('td');
+      if (typeof tdCat.setAttribute === 'function') {
+        tdCat.setAttribute('data-label', 'Kategori');
+      }
       const badge = this.#document.createElement('span');
       badge.className = `risk-badge risk-badge--${categoryKey}`;
       if (typeof badge.setAttribute === 'function') {
@@ -3479,6 +3492,9 @@ class PhishGuardApp {
       // Kolom 5: Waktu
       const tdTime = this.#document.createElement('td');
       tdTime.textContent = PhishGuardApp.#formatHistoryTimestamp(record.timestamp);
+      if (typeof tdTime.setAttribute === 'function') {
+        tdTime.setAttribute('data-label', 'Waktu');
+      }
       tr.appendChild(tdTime);
 
       // Kolom 6: Tombol aksi (Detail & Hapus satuan)
