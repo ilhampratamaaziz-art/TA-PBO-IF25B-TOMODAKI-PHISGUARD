@@ -2365,10 +2365,11 @@ class PhishGuardApp {
     }
 
     if (captionEl) {
-      captionEl.textContent =
+      const prefix =
         snapshot.indicatorCount === 0
-          ? `${snapshot.category} • Aman (0 indikator) — ${snapshot.summary}`
-          : `${snapshot.category} • ${snapshot.indicatorCount} indikator — ${snapshot.summary}`;
+          ? `${snapshot.category} • Aman (0 indikator)`
+          : `${snapshot.category} • ${snapshot.indicatorCount} indikator`;
+      captionEl.textContent = snapshot.summary ? `${prefix} — ${snapshot.summary}` : prefix;
     }
 
     this.#updateBadgeStyle(badgeEl, snapshot.category, snapshot.categoryKey);
