@@ -2006,7 +2006,12 @@ class ScamDetector extends BaseDetector {
 
     const isNegatedReassurance = ScamDetector.#NEGATED_THREAT_REASSURANCE_PATTERN.test(sentence);
     const hasCoercionCondition = ScamDetector.#CONDITIONAL_COERCION_PATTERN.test(sentence);
-    return isNegatedReassurance && !hasCoercionCondition;
+    if (isNegatedReassurance && !hasCoercionCondition) {
+      return true;
+    }
+
+    const advisesOfficialContact = ScamDetector.#SE_OFFICIAL_CONTACT_ADVISORY_PATTERN.test(sentence);
+    return advisesOfficialContact && !hasCoercionCondition;
   }
 
   /**
