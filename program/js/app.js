@@ -2910,6 +2910,11 @@ class PhishGuardApp {
     if (typeof gaugeEl.setAttribute === 'function') {
       gaugeEl.setAttribute('data-score', String(safeScore));
       gaugeEl.setAttribute('data-risk', categoryKey || 'low');
+      gaugeEl.setAttribute('role', 'progressbar');
+      gaugeEl.setAttribute('aria-valuemin', '0');
+      gaugeEl.setAttribute('aria-valuemax', '100');
+      gaugeEl.setAttribute('aria-valuenow', String(safeScore));
+      gaugeEl.setAttribute('aria-label', `Skor risiko ${safeScore} dari 100`);
     }
   }
 
