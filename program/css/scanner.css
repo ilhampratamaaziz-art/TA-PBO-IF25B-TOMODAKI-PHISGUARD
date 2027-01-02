@@ -204,3 +204,84 @@
   height: 18px;
   flex-shrink: 0;
 }
+
+/* ==========================================================================
+   Sample Messages Sidebar
+   ========================================================================== */
+.samples-panel {
+  padding: 22px;
+}
+
+.samples-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  margin: 0 0 14px;
+}
+
+.samples-heading svg {
+  width: 18px;
+  height: 18px;
+  color: var(--color-blue);
+}
+
+.samples-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sample-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface-muted);
+  color: var(--color-text);
+  font-size: 0.88rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.sample-chip svg {
+  width: 16px;
+  height: 16px;
+  color: var(--color-text-dim);
+  flex-shrink: 0;
+  transition: color var(--dur-fast) ease, transform var(--dur-fast) var(--ease-out);
+}
+
+.sample-chip.is-selected {
+  background-color: var(--color-blue-soft);
+  border-color: var(--color-blue);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.sample-chip.is-selected svg {
+  color: var(--color-blue);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sample-chip:hover {
+    background-color: var(--color-blue-soft);
+    border-color: var(--color-border-blue);
+    color: var(--color-primary);
+  }
+
+  .sample-chip:hover svg {
+    color: var(--color-blue);
+    transform: translateX(2px);
+  }
+}
