@@ -454,6 +454,9 @@ class OTPDetector extends BaseDetector {
   static #NON_CREDENTIAL_PIN_REGEX =
     /\bpin\s+(?:google\s+maps?|lokasi|posisi|titik(?:\s+(?:jemput(?:an)?|antar|pengiriman))?|jemput(?:an)?|antar|pengiriman|maps?|peta|alamat|baju|kemeja|topi|bros|rambut|kerudung|hijab)\b/gi;
 
+  static #CREDENTIAL_HYGIENE_ADVICE_REGEX =
+    /\b(?:ganti|ubah|perbarui|atur\s+ulang|reset|change|update)\s+(?:pin|password|kata\s+sandi|passcode)\s+(?:anda\s+)?(?:secara\s+berkala|melalui\s+aplikasi\s+resmi|di\s+(?:menu\s+)?pengaturan|agar\s+lebih\s+aman|regularly|in\s+(?:your\s+)?settings)\b/i;
+
   static #CREDENTIAL_TERM_REGEX =
     /\b(pin(?:\s+(?:atm|kartu|bank|dana|ovo|gopay|shopeepay|transaksi|m-?banking|akun))?|m-?pin|password|kata\s+sandi|sandi\s+akun|passcode|passphrase|cvv|cvc|kode\s+cvv|kode\s+keamanan\s+kartu|(?:username|user\s*id|nama\s+pengguna|email)\s+(?:dan|&|serta|\+|\/)\s+(?:pin|password|kata\s+sandi|sandi)|(?:username|user\s*id)\s+akun|akses\s+login|detail\s+login|data\s+login|kredensial\s+(?:akun|login))\b/i;
 
@@ -530,7 +533,10 @@ class OTPDetector extends BaseDetector {
           OTPDetector.#NON_CREDENTIAL_PIN_REGEX,
           ' '
         );
+        const isSelfServiceHygieneAdvice =
+          !hasLinkInSentence && OTPDetector.#CREDENTIAL_HYGIENE_ADVICE_REGEX.test(scrubbedForPin);
         if (
+          !isSelfServiceHygieneAdvice &&
           OTPDetector.#CREDENTIAL_TERM_REGEX.test(scrubbedForPin) &&
           (hasRequestVerb || hasQuestionOrPretext || hasLinkInSentence)
         ) {
