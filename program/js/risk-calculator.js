@@ -346,6 +346,7 @@ class ScanResult {
  */
 class RiskCalculator {
   static #FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+  static #CONTROL_OR_INVISIBLE_REGEX = /[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u00AD\x00-\x1F\x7F]+/g;
   static #THREAT_DIMENSIONS = new Map([
     // Dimensi 1: Pencurian kredensial & data sensitif (OTPDetector)
     ['otp_request', 'dimension:credential'],
@@ -616,10 +617,14 @@ class RiskCalculator {
       if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
       if (typeof item.id !== 'string' || !item.id.trim()) continue;
 
-      const cleanId = item.id.trim();
-      if (RiskCalculator.#FORBIDDEN_KEYS.has(cleanId)) continue;
+      const cleanId = item.id.replace(RiskCalculator.#CONTROL_OR_INVISIBLE_REGEX, '').trim();
+      if (!cleanId || RiskCalculator.#FORBIDDEN_KEYS.has(cleanId)) continue;
 
-      const cleanName = typeof item.name === 'string' && item.name.trim() ? item.name.trim() : cleanId;
+      const rawName =
+        typeof item.name === 'string'
+          ? item.name.replace(RiskCalculator.#CONTROL_OR_INVISIBLE_REGEX, '').trim()
+          : '';
+      const cleanName = rawName || cleanId;
       const baseWeight = this.getWeightFor({ ...item, id: cleanId });
       const existing = uniqueMap.get(cleanId);
       if (
@@ -750,7 +755,8 @@ class RiskCalculator {
     }
 
     const safeTotal = Number.isFinite(totalScore) ? totalScore : 0;
-    const finalScore = Math.min(100, Math.max(0, Math.round(safeTotal)));
+    const clampedScore = Math.min(100, Math.max(0, Math.round(safeTotal)));
+    const finalScore = clampedScore === 0 ? 0 : clampedScore;
     const { level, label, key } = this.classifyScore(finalScore);
     const summary = this.#buildSummary(finalScore, key, uniqueIndicators.length);
     const explanation = this.#buildExplanation({
