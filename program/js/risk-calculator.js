@@ -524,17 +524,24 @@ class RiskCalculator {
       throw new TypeError('ID indikator harus berupa string non-kosong.');
     }
     const cleanId = indicatorId.trim();
+    if (/[\x00-\x1F\x7F]/.test(cleanId)) {
+      throw new TypeError('ID indikator tidak boleh mengandung karakter kontrol.');
+    }
     if (RiskCalculator.#FORBIDDEN_KEYS.has(cleanId)) {
       throw new Error(`ID indikator "${cleanId}" tidak diizinkan.`);
     }
-    if (typeof weight === 'boolean' || weight === null || weight === '' || typeof weight === 'object') {
+    if (
+      (typeof weight !== 'number' && typeof weight !== 'string') ||
+      (typeof weight === 'string' && !weight.trim())
+    ) {
       throw new RangeError('Bobot indikator harus berupa angka valid antara 0 dan 100.');
     }
     const numeric = Number(weight);
     if (!Number.isFinite(numeric) || numeric < 0 || numeric > 100) {
       throw new RangeError('Bobot indikator harus berada di antara 0 dan 100.');
     }
-    this.#weights[cleanId] = Math.round(numeric);
+    const rounded = Math.round(numeric);
+    this.#weights[cleanId] = rounded === 0 ? 0 : rounded;
   }
 
   /**
