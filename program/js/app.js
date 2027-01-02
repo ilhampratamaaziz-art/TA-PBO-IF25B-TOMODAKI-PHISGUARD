@@ -1850,7 +1850,15 @@ class PhishGuardApp {
     if (rescanBtn && typeof rescanBtn.addEventListener === 'function') {
       rescanBtn.addEventListener('click', () => {
         const rawText = messageInput && typeof messageInput.value === 'string' ? messageInput.value : '';
-        this.scan(rawText, { autoSave: false });
+        const outcome = this.scan(rawText, { autoSave: false });
+        if (
+          outcome &&
+          outcome.status === 'validation_error' &&
+          messageInput &&
+          typeof messageInput.focus === 'function'
+        ) {
+          messageInput.focus();
+        }
       });
     }
 
