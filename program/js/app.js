@@ -2020,12 +2020,18 @@ class PhishGuardApp {
       }
     }
 
-    if (!initialPreset && demoTabs.length > 0) {
-      const firstTab = demoTabs[0];
-      initialPreset =
-        (typeof firstTab.getAttribute === 'function'
-          ? firstTab.getAttribute('data-demo-preset')
-          : firstTab.dataset?.demoPreset) || '';
+    if (!initialPreset || !this.#resolveDemoMessage(initialPreset)) {
+      initialPreset = '';
+      for (const tab of demoTabs) {
+        const candidate =
+          (typeof tab.getAttribute === 'function'
+            ? tab.getAttribute('data-demo-preset')
+            : tab.dataset?.demoPreset) || '';
+        if (candidate && this.#resolveDemoMessage(candidate)) {
+          initialPreset = candidate;
+          break;
+        }
+      }
     }
 
     if (!initialPreset) {
