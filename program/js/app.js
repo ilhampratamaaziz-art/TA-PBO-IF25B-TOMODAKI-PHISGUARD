@@ -91,6 +91,8 @@ class PhishGuardApp {
   #sampleMessages;
   #initialized;
   #scanning;
+  #pasting;
+  #isComposing;
   #domBound;
   #lastResult;
   #lastResultSaved;
@@ -155,6 +157,8 @@ class PhishGuardApp {
     }
     this.#initialized = false;
     this.#scanning = false;
+    this.#pasting = false;
+    this.#isComposing = false;
     this.#domBound = false;
     this.#lastResult = null;
     this.#lastResultSaved = false;
@@ -1724,6 +1728,15 @@ class PhishGuardApp {
     }
 
     if (messageInput && typeof messageInput.addEventListener === 'function') {
+      messageInput.addEventListener('compositionstart', () => {
+        this.#isComposing = true;
+      });
+      messageInput.addEventListener('compositionend', () => {
+        this.#isComposing = false;
+      });
+      messageInput.addEventListener('blur', () => {
+        this.#isComposing = false;
+      });
       messageInput.addEventListener('input', () => {
         const len = typeof messageInput.value === 'string' ? messageInput.value.length : 0;
         const isOverLimit = len > this.#maxLength;
@@ -1737,7 +1750,9 @@ class PhishGuardApp {
       messageInput.addEventListener('keydown', (event) => {
         if (
           !event ||
+          this.#isComposing ||
           event.isComposing ||
+          event.keyCode === 229 ||
           event.repeat ||
           event.key !== 'Enter' ||
           (!event.ctrlKey && !event.metaKey)
