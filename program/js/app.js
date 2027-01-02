@@ -3303,6 +3303,7 @@ class PhishGuardApp {
 
       // Kolom 1: Nomor urut
       const tdNo = this.#document.createElement('td');
+      tdNo.className = 'col-no';
       tdNo.textContent = String(index + 1);
       tr.appendChild(tdNo);
 
@@ -3356,6 +3357,7 @@ class PhishGuardApp {
         detailBtn.setAttribute('type', 'button');
         detailBtn.setAttribute('data-action', 'detail');
         detailBtn.setAttribute('data-history-id', record.id);
+        detailBtn.setAttribute('aria-label', `Lihat detail riwayat nomor ${index + 1} (${riskLevel})`);
       }
 
       const deleteBtn = this.#document.createElement('button');
@@ -3365,6 +3367,7 @@ class PhishGuardApp {
         deleteBtn.setAttribute('type', 'button');
         deleteBtn.setAttribute('data-action', 'delete');
         deleteBtn.setAttribute('data-history-id', record.id);
+        deleteBtn.setAttribute('aria-label', `Hapus riwayat nomor ${index + 1}`);
       }
 
       tdActions.appendChild(detailBtn);
