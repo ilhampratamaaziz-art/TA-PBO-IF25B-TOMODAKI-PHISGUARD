@@ -100,10 +100,25 @@ class BaseDetector extends DetectionStrategy {
       );
     }
 
-    if (typeof name !== 'string' || !name.trim()) {
+    const cleanName =
+      typeof name === 'string'
+        ? name
+            .replace(BaseDetector.#INVISIBLE_CHARS_REGEX, '')
+            .replace(BaseDetector.#CONTROL_CHARS_REGEX, ' ')
+            .trim()
+        : '';
+    if (!cleanName) {
       throw new TypeError('Nama detector harus berupa string non-kosong.');
     }
-    if (typeof category !== 'string' || !category.trim()) {
+
+    const cleanCategory =
+      typeof category === 'string'
+        ? category
+            .replace(BaseDetector.#INVISIBLE_CHARS_REGEX, '')
+            .replace(BaseDetector.#CONTROL_CHARS_REGEX, ' ')
+            .trim()
+        : '';
+    if (!cleanCategory) {
       throw new TypeError('Kategori detector harus berupa string non-kosong.');
     }
     if (description !== undefined && description !== null && typeof description !== 'string') {
@@ -119,9 +134,15 @@ class BaseDetector extends DetectionStrategy {
       throw new RangeError('maxLength detector harus berupa bilangan bulat positif (>= 1).');
     }
 
-    this.#name = name.trim();
-    this.#category = category.trim();
-    this.#description = typeof description === 'string' ? description.trim() : '';
+    this.#name = cleanName;
+    this.#category = cleanCategory;
+    this.#description =
+      typeof description === 'string'
+        ? description
+            .replace(BaseDetector.#INVISIBLE_CHARS_REGEX, '')
+            .replace(BaseDetector.#CONTROL_CHARS_REGEX, ' ')
+            .trim()
+        : '';
     this.#maxLength = resolvedMaxLength;
   }
 
