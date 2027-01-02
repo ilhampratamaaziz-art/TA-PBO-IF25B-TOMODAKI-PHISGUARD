@@ -263,7 +263,10 @@ class HistoryManager {
     }
 
     if (typeof query === 'string') {
-      const needle = query.trim().toLowerCase();
+      const needle = query
+        .replace(HistoryManager.#INVISIBLE_OR_CONTROL_REGEX, '')
+        .trim()
+        .toLowerCase();
       if (!needle) {
         return entries.map((entry) => HistoryManager.#cloneRecord(entry));
       }
@@ -1124,7 +1127,12 @@ class HistoryManager {
     const categoryFilter =
       typeof criteria.category === 'string' ? criteria.category.trim().toLowerCase() : '';
     const textFilter =
-      typeof criteria.query === 'string' ? criteria.query.trim().toLowerCase() : '';
+      typeof criteria.query === 'string'
+        ? criteria.query
+            .replace(HistoryManager.#INVISIBLE_OR_CONTROL_REGEX, '')
+            .trim()
+            .toLowerCase()
+        : '';
     const minScore =
       typeof criteria.minScore === 'number' && Number.isFinite(criteria.minScore)
         ? criteria.minScore
