@@ -3042,7 +3042,9 @@ class PhishGuardApp {
             Array.isArray(urlInfo.flags) && urlInfo.flags.length > 0
               ? ` [${urlInfo.flags.map((f) => f.label).filter(Boolean).join(', ')}]`
               : '';
-          row.textContent = `${urlInfo.hostname || '-'} (${urlInfo.protocol || 'unknown'})${flagLabels} — ${urlInfo.note || ''}`;
+          const noteText =
+            typeof urlInfo.note === 'string' && urlInfo.note.trim() ? ` — ${urlInfo.note.trim()}` : '';
+          row.textContent = `${urlInfo.hostname || '-'} (${urlInfo.protocol || 'unknown'})${flagLabels}${noteText}`;
           urlFragment.appendChild(row);
         }
       }
