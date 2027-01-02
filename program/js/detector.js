@@ -2457,10 +2457,14 @@ class ScamDetector extends BaseDetector {
     if (typeof rule.id !== 'string' || !rule.id.trim()) {
       throw new TypeError('Rule ScamDetector harus memiliki id string non-kosong.');
     }
-    if (typeof rule.match !== 'function') {
-      throw new TypeError(`Rule "${rule.id}" harus menyediakan fungsi match(sentences, message).`);
+    const cleanId = rule.id.trim();
+    if (cleanId === '__proto__' || cleanId === 'constructor' || cleanId === 'prototype') {
+      throw new Error(`Rule id "${cleanId}" tidak diizinkan.`);
     }
-    return { ...rule, id: rule.id.trim() };
+    if (typeof rule.match !== 'function') {
+      throw new TypeError(`Rule "${cleanId}" harus menyediakan fungsi match(sentences, message).`);
+    }
+    return { ...rule, id: cleanId };
   }
 
   /**
