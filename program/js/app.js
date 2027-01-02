@@ -346,6 +346,15 @@ class PhishGuardApp {
         );
         resultSection.setAttribute('aria-hidden', isResultVisible ? 'false' : 'true');
       }
+      const validationAlert = this.#getElement('validation-alert');
+      if (validationAlert && typeof validationAlert.setAttribute === 'function') {
+        const isAlertVisible = Boolean(
+          validationAlert.classList &&
+            typeof validationAlert.classList.contains === 'function' &&
+            validationAlert.classList.contains('is-visible')
+        );
+        validationAlert.setAttribute('aria-hidden', isAlertVisible ? 'false' : 'true');
+      }
     }
 
     this.#initialized = true;
@@ -2817,6 +2826,9 @@ class PhishGuardApp {
     if (alertEl && alertEl.classList) {
       alertEl.classList.add('is-visible');
     }
+    if (alertEl && typeof alertEl.setAttribute === 'function') {
+      alertEl.setAttribute('aria-hidden', 'false');
+    }
     if (invalidInput) {
       this.#setMessageInputInvalid(true);
     }
@@ -2830,6 +2842,9 @@ class PhishGuardApp {
     }
     if (alertEl && alertEl.classList) {
       alertEl.classList.remove('is-visible');
+    }
+    if (alertEl && typeof alertEl.setAttribute === 'function') {
+      alertEl.setAttribute('aria-hidden', 'true');
     }
     if (resetInvalid) {
       this.#setMessageInputInvalid(false);
