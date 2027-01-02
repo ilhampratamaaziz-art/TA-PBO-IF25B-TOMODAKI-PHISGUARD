@@ -219,14 +219,17 @@ class PhishGuardApp {
    * @returns {PhishGuardApp}
    */
   static bootstrap(options = {}) {
-    const opts = options && typeof options === 'object' ? options : {};
-    const targetDoc = Object.prototype.hasOwnProperty.call(opts, 'document')
+    const opts =
+      options && typeof options === 'object' && !Array.isArray(options) ? options : {};
+    const rawDoc = Object.prototype.hasOwnProperty.call(opts, 'document')
       ? opts.document
       : typeof document !== 'undefined'
         ? document
         : null;
+    const targetDoc =
+      rawDoc && typeof rawDoc === 'object' && !Array.isArray(rawDoc) ? rawDoc : null;
 
-    if (targetDoc && typeof targetDoc === 'object' && PhishGuardApp.#bootstrappedDocs.has(targetDoc)) {
+    if (targetDoc && PhishGuardApp.#bootstrappedDocs.has(targetDoc)) {
       const existing = PhishGuardApp.#bootstrappedDocs.get(targetDoc);
       existing.initialize();
       return existing;
@@ -238,7 +241,7 @@ class PhishGuardApp {
       document: targetDoc
     });
 
-    if (targetDoc && typeof targetDoc === 'object') {
+    if (targetDoc) {
       PhishGuardApp.#bootstrappedDocs.set(targetDoc, app);
     }
 
