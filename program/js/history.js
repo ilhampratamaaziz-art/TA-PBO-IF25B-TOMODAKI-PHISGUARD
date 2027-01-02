@@ -519,9 +519,13 @@ class HistoryManager {
     const categoryKey =
       rawCategoryKey || resolvedLevel.toLowerCase();
 
+    const rawCleanCat =
+      typeof data.category === 'string'
+        ? data.category.replace(HistoryManager.#INVISIBLE_OR_CONTROL_REGEX, '').trim()
+        : '';
     const category =
-      typeof data.category === 'string' && data.category.trim()
-        ? HistoryManager.#redactSensitiveText(data.category.trim(), '')
+      rawCleanCat && !HistoryManager.#FORBIDDEN_KEYS.has(rawCleanCat)
+        ? HistoryManager.#redactSensitiveText(rawCleanCat, '')
         : `${resolvedLevel} Risk`;
 
     return {
@@ -573,23 +577,32 @@ class HistoryManager {
           ? Math.min(100, Math.max(0, Math.round(item.weight)))
           : 0;
 
+      const rawCategory =
+        typeof item.category === 'string'
+          ? item.category.replace(HistoryManager.#INVISIBLE_OR_CONTROL_REGEX, '').trim()
+          : '';
+      const safeCategory =
+        rawCategory && !HistoryManager.#FORBIDDEN_KEYS.has(rawCategory) ? rawCategory : 'Umum';
+      const rawDetector =
+        typeof item.detector === 'string'
+          ? item.detector.replace(HistoryManager.#INVISIBLE_OR_CONTROL_REGEX, '').trim()
+          : '';
+      const safeDetector =
+        rawDetector && !HistoryManager.#FORBIDDEN_KEYS.has(rawDetector)
+          ? rawDetector
+          : 'UnknownDetector';
+
       safe.push({
         id,
         name:
           typeof item.name === 'string' && item.name.trim()
             ? HistoryManager.#redactSensitiveText(item.name.trim(), rawOriginalMessage)
             : id,
-        category:
-          typeof item.category === 'string' && item.category.trim()
-            ? item.category.trim()
-            : 'Umum',
-        detector:
-          typeof item.detector === 'string' && item.detector.trim()
-            ? item.detector.trim()
-            : 'UnknownDetector',
+        category: safeCategory,
+        detector: safeDetector,
         severity:
           typeof item.severity === 'string' && item.severity.trim()
-            ? item.severity.trim()
+            ? item.severity.replace(HistoryManager.#INVISIBLE_OR_CONTROL_REGEX, '').trim()
             : 'Low',
         weight,
         description:
