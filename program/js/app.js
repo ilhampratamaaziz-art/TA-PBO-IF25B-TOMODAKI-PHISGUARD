@@ -805,6 +805,15 @@ class PhishGuardApp {
    * @returns {Promise<{ ok: boolean, text: string, error: Object|null }>}
    */
   async pasteFromClipboard() {
+    if (this.#pasting || this.#scanning) {
+      const busyErr = {
+        code: 'CLIPBOARD_BUSY',
+        message: 'Operasi tempel atau pemindaian masih berlangsung. Tunggu sebentar.'
+      };
+      this.#showToast(busyErr.message, 'info');
+      return { ok: false, text: '', error: busyErr };
+    }
+
     const clipboard = this.#navigator && this.#navigator.clipboard;
     if (!clipboard || typeof clipboard.readText !== 'function') {
       const err = {
@@ -816,6 +825,7 @@ class PhishGuardApp {
     }
 
     const pasteBtn = this.#getElement('paste-btn');
+    this.#pasting = true;
     if (pasteBtn && typeof pasteBtn.setAttribute === 'function') {
       pasteBtn.setAttribute('aria-busy', 'true');
     }
@@ -858,6 +868,7 @@ class PhishGuardApp {
       focusMessageInput();
       return { ok: false, text: '', error: err };
     } finally {
+      this.#pasting = false;
       if (pasteBtn && typeof pasteBtn.setAttribute === 'function') {
         pasteBtn.setAttribute('aria-busy', 'false');
       }
