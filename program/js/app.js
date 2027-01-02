@@ -938,6 +938,7 @@ class PhishGuardApp {
       this.#setMessageInputInvalid(true);
     }
     this.#clearActiveResultForFailure();
+    this.#syncSelectedSampleChip(key);
     this.#showToast('Contoh pesan dimuat. Klik "Analisis Pesan" untuk memindai.', 'info');
     return true;
   }
@@ -1668,6 +1669,28 @@ class PhishGuardApp {
     }
   }
 
+  #syncSelectedSampleChip(activeKey = '') {
+    if (!this.#document || typeof this.#document.querySelectorAll !== 'function') {
+      return;
+    }
+    const normalized = typeof activeKey === 'string' ? activeKey.trim().toLowerCase() : '';
+    const sampleChips = this.#document.querySelectorAll('.sample-chip[data-sample]');
+    for (const chip of sampleChips) {
+      if (!chip) continue;
+      const chipKey =
+        typeof chip.getAttribute === 'function'
+          ? (chip.getAttribute('data-sample') || '').trim().toLowerCase()
+          : '';
+      const isSelected = Boolean(normalized) && chipKey === normalized;
+      if (chip.classList) {
+        chip.classList.toggle('is-selected', isSelected);
+      }
+      if (typeof chip.setAttribute === 'function') {
+        chip.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+      }
+    }
+  }
+
   #updateCharacterCounter(length) {
     const charCounter = this.#getElement('char-counter');
     if (charCounter) {
@@ -1801,6 +1824,7 @@ class PhishGuardApp {
         const len = typeof messageInput.value === 'string' ? messageInput.value.length : 0;
         const isOverLimit = len > this.#maxLength;
         this.#updateCharacterCounter(len);
+        this.#syncSelectedSampleChip('');
         this.#clearValidationAlert({ resetInvalid: !isOverLimit });
         if (isOverLimit) {
           this.#setMessageInputInvalid(true);
@@ -1861,6 +1885,7 @@ class PhishGuardApp {
         if (messageInput) messageInput.value = '';
         this.#lastError = null;
         this.#updateCharacterCounter(0);
+        this.#syncSelectedSampleChip('');
         this.#clearValidationAlert();
         this.#clearActiveResultForFailure();
         if (messageInput && typeof messageInput.focus === 'function') {
