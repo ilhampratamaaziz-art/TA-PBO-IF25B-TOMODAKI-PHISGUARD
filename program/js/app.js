@@ -98,6 +98,7 @@ class PhishGuardApp {
   #lastResultSaved;
   #lastError;
   #activeDetailId;
+  #lastModalTrigger;
   #historyFilter;
   #historyQuery;
   #activeDemoPreset;
@@ -164,6 +165,7 @@ class PhishGuardApp {
     this.#lastResultSaved = false;
     this.#lastError = null;
     this.#activeDetailId = null;
+    this.#lastModalTrigger = null;
     this.#historyFilter = 'all';
     this.#historyQuery = '';
     this.#activeDemoPreset = null;
@@ -1034,6 +1036,7 @@ class PhishGuardApp {
       this.#lastError = null;
       this.#lastResultSaved = false;
       this.#activeDetailId = null;
+      this.#lastModalTrigger = null;
       this.#historyFilter = 'all';
       this.#historyQuery = '';
       const searchInput = this.#getElement('history-search');
@@ -1143,6 +1146,7 @@ class PhishGuardApp {
 
       if (this.#activeDetailId === cleanId) {
         this.#activeDetailId = null;
+        this.#lastModalTrigger = null;
         this.#closeDialog(this.#getElement('detail-modal'));
       }
 
@@ -2006,7 +2010,7 @@ class PhishGuardApp {
       clearAllBtn.addEventListener('click', () => {
         const confirmModal = this.#getElement('confirm-clear-modal');
         if (confirmModal) {
-          this.#openDialog(confirmModal);
+          this.#openDialog(confirmModal, clearAllBtn);
         }
       });
     }
@@ -2029,6 +2033,7 @@ class PhishGuardApp {
         if (detailModal.classList) {
           detailModal.classList.remove('is-open');
         }
+        this.#restoreModalTriggerFocus();
       });
     }
 
@@ -2038,6 +2043,7 @@ class PhishGuardApp {
         if (confirmClearModal.classList) {
           confirmClearModal.classList.remove('is-open');
         }
+        this.#restoreModalTriggerFocus();
       });
     }
 
@@ -2655,8 +2661,19 @@ class PhishGuardApp {
     return null;
   }
 
-  #openDialog(dialogEl) {
+  #restoreModalTriggerFocus() {
+    const trigger = this.#lastModalTrigger;
+    this.#lastModalTrigger = null;
+    if (trigger && typeof trigger.focus === 'function' && trigger.isConnected !== false) {
+      trigger.focus();
+    }
+  }
+
+  #openDialog(dialogEl, triggerEl = null) {
     if (!dialogEl) return;
+    const fallbackActive =
+      this.#document && this.#document.activeElement ? this.#document.activeElement : null;
+    this.#lastModalTrigger = triggerEl || fallbackActive;
     if (typeof dialogEl.showModal === 'function') {
       if (!dialogEl.open) {
         try {
@@ -2689,6 +2706,7 @@ class PhishGuardApp {
     if (dialogEl.classList) {
       dialogEl.classList.remove('is-open');
     }
+    this.#restoreModalTriggerFocus();
   }
 
   static #formatHistoryTimestamp(rawTimestamp) {
