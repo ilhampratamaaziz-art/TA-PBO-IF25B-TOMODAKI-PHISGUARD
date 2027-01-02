@@ -20,9 +20,10 @@ class HistoryManager {
   static #FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
   static #VALID_CATEGORY_KEY_PATTERN = /^[a-z0-9-]+$/;
   static #EXPLICIT_SECRET_ASSIGNMENT_REGEX =
-    /\b(otp|kode\s+otp|kode\s+verifikasi|kode\s+autentikasi|pin|password|kata\s+sandi|sandi|passcode|passphrase|cvv|cvc|nik|token)\b(\s*(?::|=|\badalah\b|\byaitu\b)\s*)([^\s,;]+)/gi;
+    /\b(otp|kode\s+otp|kode\s+verifikasi|kode\s+autentikasi|kode\s+otentikasi|kode\s+akses|kode\s+rahasia|kode\s+2fa|kode\s+mfa|m-?pin|pin|password|kata\s+sandi|sandi|passcode|passphrase|cvv|cvc|nik|token|secret|api[_-]?key)\b(\s*(?::|=|\badalah\b|\byaitu\b)\s*)([^\s,;]+)/gi;
   static #KEYWORD_WITH_SECRET_VALUE_REGEX =
-    /\b(otp|kode\s+otp|kode\s+verifikasi|kode\s+autentikasi|pin|password|kata\s+sandi|passcode|passphrase|cvv|cvc|nik)\b(\s+)(?=\S*\d)([a-z0-9!@#$%^&*._-]{4,24})/gi;
+    /\b(otp|kode\s+otp|kode\s+verifikasi|kode\s+autentikasi|kode\s+otentikasi|kode\s+akses|m-?pin|pin|password|kata\s+sandi|passcode|passphrase|cvv|cvc|nik)\b(\s+)(?=\S*\d)([a-z0-9!@#$%^&*._-]{4,24})/gi;
+  static #BEARER_TOKEN_REGEX = /\b(bearer)(\s+)([a-z0-9._~+/-]{8,}=*)/gi;
   static #LONG_DIGIT_CODE_REGEX = /\b\d{5,19}\b/g;
   static #USERINFO_URL_REGEX = /(https?:\/\/)([^/\s:@]+):([^/\s@]+)@/gi;
   static #CARD_NUMBER_REGEX = /\b(?:\d[ -]?){13,19}\b/g;
@@ -747,6 +748,7 @@ class HistoryManager {
     }
 
     safe = safe.replace(HistoryManager.#USERINFO_URL_REGEX, '$1[TERSEMBUNYI]@');
+    safe = safe.replace(HistoryManager.#BEARER_TOKEN_REGEX, '$1$2[TERSEMBUNYI]');
     safe = safe.replace(HistoryManager.#EXPLICIT_SECRET_ASSIGNMENT_REGEX, '$1$2[TERSEMBUNYI]');
     safe = safe.replace(HistoryManager.#KEYWORD_WITH_SECRET_VALUE_REGEX, '$1$2[TERSEMBUNYI]');
     safe = safe.replace(HistoryManager.#CARD_NUMBER_REGEX, '[NOMOR TERSEMBUNYI]');
