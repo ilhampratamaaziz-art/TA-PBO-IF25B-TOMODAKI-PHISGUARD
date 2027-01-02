@@ -157,6 +157,18 @@ class ScanResult {
     return new Date().toISOString();
   }
 
+  static #cloneSafeValue(value) {
+    if (value === null || value === undefined || typeof value !== 'object') {
+      return typeof value === 'function' || typeof value === 'symbol' ? undefined : value;
+    }
+    if (Array.isArray(value)) {
+      return value
+        .map((item) => ScanResult.#cloneSafeValue(item))
+        .filter((item) => item !== undefined);
+    }
+    return ScanResult.#cloneSafeObject(value);
+  }
+
   /**
    * Menyalin objek polos secara aman tanpa membawa properti berbahaya (__proto__, constructor).
    * @param {Object} source
@@ -165,10 +177,13 @@ class ScanResult {
   static #cloneSafeObject(source) {
     const clean = {};
     for (const key of Object.keys(source)) {
-      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+      if (ScanResult.#FORBIDDEN_KEYS.has(key)) {
         continue;
       }
-      clean[key] = source[key];
+      const clonedVal = ScanResult.#cloneSafeValue(source[key]);
+      if (clonedVal !== undefined) {
+        clean[key] = clonedVal;
+      }
     }
     return clean;
   }
