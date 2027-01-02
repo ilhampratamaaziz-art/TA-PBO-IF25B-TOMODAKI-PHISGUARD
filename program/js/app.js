@@ -145,9 +145,10 @@ class PhishGuardApp {
     };
     if (opts.sampleMessages && typeof opts.sampleMessages === 'object' && !Array.isArray(opts.sampleMessages)) {
       for (const key of Object.keys(opts.sampleMessages)) {
-        if (PhishGuardApp.#FORBIDDEN_KEYS.has(key)) continue;
+        const cleanKey = key.trim().toLowerCase();
+        if (!cleanKey || PhishGuardApp.#FORBIDDEN_KEYS.has(cleanKey)) continue;
         if (typeof opts.sampleMessages[key] === 'string') {
-          this.#sampleMessages[key] = opts.sampleMessages[key];
+          this.#sampleMessages[cleanKey] = opts.sampleMessages[key];
         }
       }
     }
