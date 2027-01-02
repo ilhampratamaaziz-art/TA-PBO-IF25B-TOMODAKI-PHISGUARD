@@ -412,9 +412,15 @@ class HistoryManager {
     const rawOriginalMessage = typeof data.message === 'string' ? data.message.trim() : '';
 
     const safeIndicators = HistoryManager.#sanitizeIndicators(data.indicators, rawOriginalMessage);
-    const safeUrls = HistoryManager.#sanitizeUrls(data.urls);
-    const safeRecommendations = HistoryManager.#sanitizeRecommendations(data.recommendations);
-    const safeBreakdown = HistoryManager.#sanitizeBreakdown(data.scoreBreakdown);
+    const safeUrls = HistoryManager.#sanitizeUrls(data.urls, rawOriginalMessage);
+    const safeRecommendations = HistoryManager.#sanitizeRecommendations(
+      data.recommendations,
+      rawOriginalMessage
+    );
+    const safeBreakdown = HistoryManager.#sanitizeBreakdown(
+      data.scoreBreakdown,
+      rawOriginalMessage
+    );
     const safeSummary = HistoryManager.#buildSafeSummary(
       data.summary,
       score,
@@ -596,7 +602,7 @@ class HistoryManager {
    * @param {unknown} urls
    * @returns {Array<Object>}
    */
-  static #sanitizeUrls(urls) {
+  static #sanitizeUrls(urls, rawOriginalMessage = '') {
     if (!Array.isArray(urls)) return [];
     const safe = [];
 
@@ -648,7 +654,10 @@ class HistoryManager {
         hostname,
         protocol,
         flags,
-        note: typeof entry.note === 'string' ? HistoryManager.#redactSensitiveText(entry.note.trim(), '') : ''
+        note:
+          typeof entry.note === 'string'
+            ? HistoryManager.#redactSensitiveText(entry.note.trim(), rawOriginalMessage)
+            : ''
       });
     }
 
@@ -660,14 +669,14 @@ class HistoryManager {
    * @param {unknown} list
    * @returns {Array<string>}
    */
-  static #sanitizeRecommendations(list) {
+  static #sanitizeRecommendations(list, rawOriginalMessage = '') {
     if (!Array.isArray(list)) return [];
     const seen = new Set();
     const out = [];
 
     for (const item of list) {
       if (typeof item !== 'string') continue;
-      const cleaned = HistoryManager.#redactSensitiveText(item.trim(), '');
+      const cleaned = HistoryManager.#redactSensitiveText(item.trim(), rawOriginalMessage);
       if (!cleaned) continue;
       const key = cleaned.toLowerCase();
       if (!seen.has(key)) {
@@ -684,7 +693,7 @@ class HistoryManager {
    * @param {unknown} list
    * @returns {Array<Object>}
    */
-  static #sanitizeBreakdown(list) {
+  static #sanitizeBreakdown(list, rawOriginalMessage = '') {
     if (!Array.isArray(list)) return [];
     const safe = [];
 
@@ -695,7 +704,10 @@ class HistoryManager {
 
       safe.push({
         id,
-        label: typeof item.label === 'string' ? item.label.trim() : id,
+        label:
+          typeof item.label === 'string' && item.label.trim()
+            ? HistoryManager.#redactSensitiveText(item.label.trim(), rawOriginalMessage)
+            : id,
         baseWeight:
           typeof item.baseWeight === 'number' && Number.isFinite(item.baseWeight)
             ? Math.round(item.baseWeight)
@@ -704,7 +716,10 @@ class HistoryManager {
           typeof item.appliedWeight === 'number' && Number.isFinite(item.appliedWeight)
             ? Math.round(item.appliedWeight)
             : 0,
-        note: typeof item.note === 'string' ? item.note.trim() : ''
+        note:
+          typeof item.note === 'string'
+            ? HistoryManager.#redactSensitiveText(item.note.trim(), rawOriginalMessage)
+            : ''
       });
     }
 
@@ -897,9 +912,15 @@ class HistoryManager {
 
     const rawLegacyMessage = typeof rawItem.message === 'string' ? rawItem.message.trim() : '';
     const safeIndicators = HistoryManager.#sanitizeIndicators(rawItem.indicators, rawLegacyMessage);
-    const safeUrls = HistoryManager.#sanitizeUrls(rawItem.urls);
-    const safeRecommendations = HistoryManager.#sanitizeRecommendations(rawItem.recommendations);
-    const safeBreakdown = HistoryManager.#sanitizeBreakdown(rawItem.scoreBreakdown);
+    const safeUrls = HistoryManager.#sanitizeUrls(rawItem.urls, rawLegacyMessage);
+    const safeRecommendations = HistoryManager.#sanitizeRecommendations(
+      rawItem.recommendations,
+      rawLegacyMessage
+    );
+    const safeBreakdown = HistoryManager.#sanitizeBreakdown(
+      rawItem.scoreBreakdown,
+      rawLegacyMessage
+    );
     const safeSummary = HistoryManager.#buildSafeSummary(
       rawItem.summary,
       score,
