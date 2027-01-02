@@ -1009,7 +1009,9 @@ class URLDetector extends BaseDetector {
     const urls = [];
 
     for (let token of tokens) {
-      token = token.replace(/^[("'\[<{]+/, '').replace(/[.,;:!?)'"\]}>]+$/, '');
+      token = token
+        .replace(/^[("'\[<{`*~‘“]+/, '')
+        .replace(/[.,;:!?)'"\]}>`*~’”]+$/, '');
       if (!token) continue;
 
       if (!this.#looksLikeUrlToken(token)) {
