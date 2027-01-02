@@ -446,7 +446,7 @@ class OTPDetector extends BaseDetector {
     /\b(segera|sekarang(\s+juga)?|cepat|darurat|penting(\s+sekali)?|batas\s+waktu|1\s*x\s*24\s*jam|24\s*jam|diblokir|terblokir|disuspend|ditangguhkan|dibekukan|hangus|salah\s+kirim|nyasar|ambil\s+alih|diambil\s+alih|peretasan|aktivitas\s+mencurigakan|petugas|admin|cs\s+resmi)\b/i;
 
   static #OTP_TERM_REGEX =
-    /\b(otp|kode\s+otp|kode\s+verifikasi|kode\s+otentikasi|kode\s+autentikasi|kode\s+rahasia|kode\s+konfirmasi|kode\s+masuk|kode\s+akses|kode\s+keamanan|kode\s+2fa|kode\s+mfa|2fa|mfa|token\s+sms|kode\s+token|(?:4|6)[\s-]*digit|one[\s-]*time\s+password|verification\s+code|auth(?:entication)?\s+code)\b/i;
+    /\b(otp|kode\s+otp|kode\s+verifikasi|kode\s+otentikasi|kode\s+autentikasi|kode\s+rahasia|kode\s+konfirmasi|kode\s+masuk|kode\s+akses|kode\s+keamanan|kode\s+pemulihan|kode\s+cadangan|kode\s+2fa|kode\s+mfa|2fa|mfa|token\s+sms|kode\s+token|(?:4|6)[\s-]*digit|one[\s-]*time\s+password|verification\s+code|auth(?:entication)?\s+code|recovery\s+code|backup\s+code)\b/i;
 
   static #ACCIDENTAL_CODE_REGEX =
     /\b(salah\s+kirim|nyasar|terkirim\s+ke\s+nomor|masuk\s+ke\s+(sms|hp))\b[\s\S]{0,45}\bkode\b|\bkode\b[\s\S]{0,45}\b(salah\s+kirim|nyasar|terkirim\s+ke\s+nomor|masuk\s+ke\s+(sms|hp))\b/i;
