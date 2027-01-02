@@ -1178,7 +1178,9 @@ class URLDetector extends BaseDetector {
       parseFailed = true;
     }
 
-    const hostname = parsed ? parsed.hostname.toLowerCase() : rawHostname.toLowerCase();
+    const rawParsedHostname = parsed ? parsed.hostname.toLowerCase() : rawHostname.toLowerCase();
+    const hostname =
+      rawParsedHostname.length > 1 ? rawParsedHostname.replace(/\.+$/, '') : rawParsedHostname;
     const flags = [];
 
     // Jika kalimat murni edukasi/pembelajaran tanpa ajakan berbahaya, kurangi false positive
