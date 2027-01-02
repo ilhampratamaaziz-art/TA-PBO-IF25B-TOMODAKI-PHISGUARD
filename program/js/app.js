@@ -2799,7 +2799,10 @@ class PhishGuardApp {
     scoreLine.textContent = `Skor Risiko: ${score} / 100 (${riskLevel}) • Waktu: ${PhishGuardApp.#formatHistoryTimestamp(record.timestamp)}`;
 
     const summaryLine = this.#document.createElement('p');
-    summaryLine.textContent = record.summary || 'Ringkasan analisis tidak tersedia pada catatan versi lama.';
+    const safeSummary =
+      typeof record.summary === 'string' ? PhishGuardApp.#redactUiText(record.summary) : '';
+    summaryLine.textContent =
+      safeSummary || 'Ringkasan analisis tidak tersedia pada catatan versi lama.';
 
     metaSection.appendChild(badge);
     metaSection.appendChild(scoreLine);
@@ -2844,7 +2847,8 @@ class PhishGuardApp {
           Array.isArray(u.flags) && u.flags.length > 0
             ? ` [${u.flags.map((f) => f.label).filter(Boolean).join(', ')}]`
             : '';
-        li.textContent = `${u.hostname || '-'} (${u.protocol || 'unknown'})${flagLabels}${u.note ? ` — ${u.note}` : ''}`;
+        const rawNote = typeof u.note === 'string' ? PhishGuardApp.#redactUiText(u.note) : '';
+        li.textContent = `${u.hostname || '-'} (${u.protocol || 'unknown'})${flagLabels}${rawNote ? ` — ${rawNote}` : ''}`;
         urlList.appendChild(li);
       }
       bodyEl.appendChild(urlList);
