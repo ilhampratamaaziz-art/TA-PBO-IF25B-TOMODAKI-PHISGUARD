@@ -1946,6 +1946,11 @@ class PhishGuardApp {
       tab.addEventListener('keydown', (event) => {
         if (
           !event ||
+          event.isComposing ||
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey ||
           (event.key !== 'ArrowRight' &&
             event.key !== 'ArrowLeft' &&
             event.key !== 'Home' &&
